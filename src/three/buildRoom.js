@@ -1,0 +1,1088 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+function mulberry32(seed) {
+  let value = seed >>> 0;
+  return () => {
+    value = (value * 1664525 + 1013904223) >>> 0;
+    return value / 4294967296;
+  };
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+export function buildRoom(scene, textures) {
+  const pickables = [];
+  const interactive = {};
+  const mobile = window.innerWidth < 900;
+
+  const makeMat = (options) => new THREE.MeshStandardMaterial(options);
+
+  const materials = {
+    wall: makeMat({ map: textures.uses.plaster, color: 0xe2d9cc, roughness: 0.97 }),
+    ceiling: makeMat({
+      map: textures.uses.plaster,
+      color: 0xc2b5a3,
+      emissive: 0x3b2d1e,
+      emissiveIntensity: 0.72,
+      roughness: 0.98,
+    }),
+    floor: makeMat({ map: textures.uses.floor, color: 0xb9aca2, roughness: 0.67 }),
+    wood: makeMat({ map: textures.uses.woodDesk, color: 0xcbb9ab, roughness: 0.7 }),
+    woodShelf: makeMat({ map: textures.uses.woodShelf, color: 0xcab8a9, roughness: 0.76 }),
+    woodFront: makeMat({ map: textures.uses.woodShelf, color: 0xdacbbf, roughness: 0.72 }),
+    woodDark: makeMat({ map: textures.uses.woodShelf, color: 0x7d6c5f, roughness: 0.8 }),
+    trim: makeMat({ color: 0x3e2b1d, roughness: 0.78 }),
+    frame: makeMat({ color: 0x46352a, roughness: 0.66 }),
+    mattress: makeMat({ map: textures.uses.linen, color: 0xfffaf0, roughness: 0.96 }),
+    duvet: makeMat({ map: textures.uses.floralDuvet, roughness: 0.95 }),
+    pillow: makeMat({ map: textures.uses.floralPillow, roughness: 0.95 }),
+    olive: makeMat({ map: textures.uses.olive, roughness: 0.97 }),
+    curtain: makeMat({
+      map: textures.uses.curtain,
+      roughness: 0.98,
+      side: THREE.DoubleSide,
+    }),
+    cream: makeMat({ color: 0xe8e0d1, roughness: 0.55 }),
+    ceramic: makeMat({ color: 0xeee7da, roughness: 0.3 }),
+    terracotta: makeMat({ color: 0xad6c4f, roughness: 0.82 }),
+    dark: makeMat({ color: 0x20231f, roughness: 0.72 }),
+    speakerBody: makeMat({ color: 0x1d211e, roughness: 0.62 }),
+    speakerCone: makeMat({ color: 0x333832, roughness: 0.46, metalness: 0.2 }),
+    chairFabric: makeMat({ color: 0x232b25, roughness: 0.95 }),
+    aluminum: makeMat({ color: 0xd4d0c7, roughness: 0.34, metalness: 0.35 }),
+    monitor: makeMat({ color: 0xdad7d0, roughness: 0.3, metalness: 0.22 }),
+    metalDark: makeMat({ color: 0x2b2d2a, roughness: 0.42, metalness: 0.46 }),
+    brass: makeMat({ color: 0xa77b48, roughness: 0.36, metalness: 0.42 }),
+    bronze: makeMat({ color: 0x5c4632, roughness: 0.48, metalness: 0.3 }),
+    goldBand: makeMat({ color: 0xd7b16a, roughness: 0.46, metalness: 0.32 }),
+    page: makeMat({ color: 0xece5d6, roughness: 0.92 }),
+    stem: makeMat({ color: 0x5e704e, roughness: 0.86 }),
+    flowerCenter: makeMat({ color: 0xd6a44f, roughness: 0.78 }),
+    bark: makeMat({ color: 0x393026, roughness: 0.96 }),
+    coffee: makeMat({ color: 0x3c2619, roughness: 0.36 }),
+    lampShade: makeMat({
+      color: 0xf2dfbd,
+      emissive: 0xffb55e,
+      emissiveIntensity: 0.02,
+      roughness: 0.86,
+      side: THREE.DoubleSide,
+    }),
+    lampBulb: makeMat({
+      color: 0xfff0d2,
+      emissive: 0xffc678,
+      emissiveIntensity: 0.05,
+      roughness: 0.4,
+    }),
+    glass: new THREE.MeshPhysicalMaterial({
+      color: 0xdce9dd,
+      roughness: 0.08,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    }),
+    windowGlass: new THREE.MeshBasicMaterial({
+      color: 0xd9ecdf,
+      transparent: true,
+      opacity: 0.07,
+      depthWrite: false,
+    }),
+    hit: new THREE.MeshBasicMaterial({ visible: false }),
+  };
+
+  const bookColors = [
+    0x7a4134, 0x3e4b3c, 0xc4ae80, 0x2f3b4d, 0x8d6738, 0xd8cdb8, 0x5b3a31, 0x6d7859, 0x3b3934,
+    0xa86a4d, 0x8d8a70, 0xb67452,
+  ];
+  const bookMats = bookColors.map((color) => makeMat({ color, roughness: 0.9 }));
+  const leafMats = [0x4e6245, 0x5e7450, 0x3e543e, 0x6a8058, 0x768967].map((color) =>
+    makeMat({ color, roughness: 0.9 }),
+  );
+  const flowerMats = [0xe4a58e, 0xe8b99a, 0xf0e3cf, 0xcd7d63].map((color) =>
+    makeMat({ color, roughness: 0.82 }),
+  );
+
+  function finish(mesh, parent, options = {}) {
+    mesh.castShadow = options.cast !== false;
+    mesh.receiveShadow = options.receive !== false;
+    if (options.pick !== false) pickables.push(mesh);
+    if (parent) parent.add(mesh);
+    return mesh;
+  }
+
+  function addBox(parent, w, h, d, material, x, y, z, options = {}) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.position.set(x, y, z);
+    if (options.rotation) mesh.rotation.set(...options.rotation);
+    return finish(mesh, parent, options);
+  }
+
+  function addRounded(parent, w, h, d, radius, material, x, y, z, options = {}) {
+    const safeRadius = Math.max(0.002, Math.min(radius, Math.min(w, h, d) / 2 - 0.002));
+    const geometry = new RoundedBoxGeometry(w, h, d, options.segments ?? 3, safeRadius);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    if (options.rotation) mesh.rotation.set(...options.rotation);
+    return finish(mesh, parent, options);
+  }
+
+  function addCylinder(parent, rTop, rBottom, h, segments, material, x, y, z, options = {}) {
+    const geometry = new THREE.CylinderGeometry(
+      rTop,
+      rBottom,
+      h,
+      segments,
+      1,
+      Boolean(options.openEnded),
+    );
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    if (options.rotation) mesh.rotation.set(...options.rotation);
+    return finish(mesh, parent, options);
+  }
+
+  function addSphere(parent, radius, segments, material, x, y, z, options = {}) {
+    const geometry = new THREE.SphereGeometry(radius, segments, Math.max(4, Math.floor(segments * 0.65)));
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    if (options.rotation) mesh.rotation.set(...options.rotation);
+    return finish(mesh, parent, options);
+  }
+
+  function addTorus(parent, radius, tube, radialSegments, tubularSegments, material, x, y, z, options = {}) {
+    const geometry = new THREE.TorusGeometry(radius, tube, radialSegments, tubularSegments);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    if (options.rotation) mesh.rotation.set(...options.rotation);
+    return finish(mesh, parent, options);
+  }
+
+  function addStick(parent, start, end, rTop, rBottom, material, options = {}) {
+    const a = new THREE.Vector3(...start);
+    const b = new THREE.Vector3(...end);
+    const direction = b.clone().sub(a);
+    const length = direction.length();
+    const geometry = new THREE.CylinderGeometry(rTop, rBottom, length, options.radialSegments ?? 6, 1);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(a).add(b).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(UP, direction.normalize());
+    return finish(mesh, parent, options);
+  }
+
+  function addHit(parent, action, w, h, d, x, y, z, options = {}) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials.hit);
+    mesh.position.set(x, y, z);
+    if (options.rotation) mesh.rotation.set(...options.rotation);
+    mesh.userData.action = action;
+    parent.add(mesh);
+    pickables.push(mesh);
+    return mesh;
+  }
+
+  function setAction(object, action) {
+    object.userData.action = action;
+    interactive[action] = object;
+    return object;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Room shell
+  // ---------------------------------------------------------------------------
+
+  const floor = addBox(scene, 6.6, 0.12, 8.0, materials.floor, 0, -0.06, 1.0, {
+    cast: false,
+    receive: true,
+  });
+  floor.name = 'floor';
+
+  addBox(scene, 0.16, 3.15, 7.4, materials.wall, -3.28, 1.575, 0.9, { cast: true });
+  addBox(scene, 6.56, 3.15, 0.16, materials.wall, 0, 1.575, -2.88, { cast: true });
+
+  // Right wall, built around the window opening.
+  addBox(scene, 0.16, 0.98, 7.4, materials.wall, 3.28, 0.49, 0.9, { cast: true });
+  addBox(scene, 0.16, 0.59, 7.4, materials.wall, 3.28, 2.855, 0.9, { cast: true });
+  addBox(scene, 0.16, 1.58, 0.85, materials.wall, 3.28, 1.77, -2.375, { cast: true });
+  addBox(scene, 0.16, 1.58, 3.15, materials.wall, 3.28, 1.77, 3.025, { cast: true });
+
+  addBox(scene, 6.72, 0.12, 7.56, materials.ceiling, 0, 3.21, 0.9, {
+    cast: false,
+    receive: false,
+  });
+
+  // Baseboards
+  addBox(scene, 0.035, 0.12, 7.4, materials.trim, -3.185, 0.06, 0.9, { cast: false });
+  addBox(scene, 6.4, 0.12, 0.035, materials.trim, 0, 0.06, -2.785, { cast: false });
+  addBox(scene, 0.035, 0.12, 7.4, materials.trim, 3.185, 0.06, 0.9, { cast: false });
+
+  // Window casing and sill
+  const windowMinZ = -1.95;
+  const windowMaxZ = 1.45;
+  const windowMidZ = (windowMinZ + windowMaxZ) / 2;
+  const windowWidth = windowMaxZ - windowMinZ;
+  const sillY = 0.98;
+  const windowTopY = 2.56;
+
+  addBox(scene, 0.16, 1.66, 0.09, materials.frame, 3.2, 1.77, windowMinZ, { cast: true });
+  addBox(scene, 0.16, 1.66, 0.09, materials.frame, 3.2, 1.77, windowMaxZ, { cast: true });
+  addBox(scene, 0.16, 0.1, windowWidth + 0.18, materials.frame, 3.2, windowTopY, windowMidZ, {
+    cast: true,
+  });
+  addBox(scene, 0.16, 0.09, windowWidth + 0.18, materials.frame, 3.2, sillY, windowMidZ, {
+    cast: true,
+  });
+  addBox(scene, 0.14, 1.58, 0.07, materials.frame, 3.2, 1.77, -0.25, { cast: true });
+
+  addRounded(scene, 0.36, 0.055, 3.74, 0.022, materials.wood, 3.04, 0.965, windowMidZ, {
+    cast: true,
+  });
+
+  const glass = new THREE.Mesh(
+    new THREE.PlaneGeometry(windowWidth, windowTopY - sillY),
+    materials.windowGlass,
+  );
+  glass.rotation.y = -Math.PI / 2;
+  glass.position.set(3.295, 1.77, windowMidZ);
+  glass.renderOrder = 2;
+  finish(glass, scene, { cast: false, receive: false });
+
+  // A single ray target for the whole window opening.
+  addHit(scene, 'curtains', 0.1, 1.54, windowWidth - 0.08, 3.11, 1.77, windowMidZ);
+
+  // Outside backdrop and foliage
+  const skyMaterial = new THREE.MeshBasicMaterial({
+    map: textures.sky,
+    toneMapped: false,
+    depthWrite: true,
+  });
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), skyMaterial);
+  sky.rotation.y = -Math.PI / 2;
+  sky.position.set(6.6, 2.0, -0.2);
+  scene.add(sky);
+
+  const foliage = new THREE.Group();
+  foliage.name = 'outside-foliage';
+  scene.add(foliage);
+
+  const branchData = [
+    [[5.6, 2.35, -2.8], [4.18, 2.08, 0.35], 0.1, 0.07],
+    [[5.15, 1.18, 1.2], [4.2, 2.02, 0.82], 0.065, 0.045],
+    [[5.25, 2.78, -1.1], [4.12, 1.78, -1.32], 0.06, 0.04],
+    [[5.4, 1.2, -1.4], [4.55, 2.42, -0.55], 0.055, 0.038],
+    [[5.35, 1.7, 0.45], [4.7, 2.74, 0.25], 0.045, 0.03],
+  ];
+  branchData.forEach(([start, end, rTop, rBottom]) => {
+    addStick(foliage, start, end, rTop, rBottom, materials.bark, {
+      pick: false,
+      cast: false,
+      receive: false,
+      radialSegments: 7,
+    });
+  });
+
+  const leafClusters = [
+    [4.1, 1.32, -1.72, 0.26, 22],
+    [4.08, 1.85, -1.58, 0.3, 24],
+    [4.1, 2.38, -1.7, 0.28, 22],
+    [4.2, 2.5, -1.1, 0.32, 26],
+    [4.16, 1.28, -1.15, 0.22, 16],
+    [4.12, 1.38, 1.18, 0.3, 22],
+    [4.12, 1.95, 1.05, 0.32, 24],
+    [4.18, 2.48, 1.12, 0.3, 24],
+    [4.3, 2.62, 0.45, 0.32, 26],
+    [4.32, 2.6, -0.35, 0.32, 26],
+    [4.25, 2.52, 0.05, 0.28, 20],
+    [4.45, 1.74, 0.48, 0.24, 16],
+    [4.5, 2.2, -0.48, 0.24, 16],
+    [4.95, 1.82, -0.05, 0.48, 24],
+    [4.95, 2.58, -1.72, 0.4, 18],
+    [4.85, 1.5, 1.25, 0.36, 16],
+    [5.12, 2.48, 1.05, 0.38, 16],
+  ];
+
+  const leafRandom = mulberry32(211);
+  const leafTotal = leafClusters.reduce((sum, cluster) => sum + cluster[4], 0);
+  const leafGeometry = new THREE.SphereGeometry(1, 7, 5);
+  {
+    const normals = leafGeometry.attributes.normal;
+    const shades = new Float32Array(leafGeometry.attributes.position.count * 3);
+    for (let i = 0; i < leafGeometry.attributes.position.count; i += 1) {
+      const shade = Math.max(0.5, Math.min(1.05, 0.64 + 0.36 * (normals.getY(i) * 0.5 + 0.5) + normals.getZ(i) * 0.05));
+      shades[i * 3] = shade;
+      shades[i * 3 + 1] = shade;
+      shades[i * 3 + 2] = shade;
+    }
+    leafGeometry.setAttribute('color', new THREE.BufferAttribute(shades, 3));
+  }
+  const leafMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
+  const leaves = new THREE.InstancedMesh(leafGeometry, leafMaterial, leafTotal);
+  const leafMatrix = new THREE.Object3D();
+  const leafColor = new THREE.Color();
+  let leafIndex = 0;
+  leafClusters.forEach(([cx, cy, cz, radius, count]) => {
+    for (let i = 0; i < count; i += 1) {
+      const theta = leafRandom() * Math.PI * 2;
+      const phi = Math.acos(2 * leafRandom() - 1);
+      const r = radius * Math.cbrt(leafRandom());
+      const x = cx + Math.sin(phi) * Math.cos(theta) * r * 0.72;
+      const y = cy + Math.cos(phi) * r;
+      const z = cz + Math.sin(phi) * Math.sin(theta) * r * 1.15;
+      const size = 0.085 + leafRandom() * 0.075;
+      leafMatrix.position.set(x, y, z);
+      leafMatrix.rotation.set(
+        leafRandom() * 1.5 - 0.4,
+        leafRandom() * Math.PI * 2,
+        leafRandom() * 1.2 - 0.6,
+      );
+      leafMatrix.scale.set(size * (0.9 + leafRandom() * 0.35), size * 0.34, size * 1.6);
+      leafMatrix.updateMatrix();
+      leaves.setMatrixAt(leafIndex, leafMatrix.matrix);
+
+      const lit = leafRandom();
+      const hue = 0.252 + leafRandom() * 0.07;
+      const saturation = 0.42 + leafRandom() * 0.18;
+      const lightness = 0.26 + lit * 0.17 + (y > 2.2 ? 0.04 : 0);
+      leafColor.setHSL(hue, saturation, lightness);
+      leaves.setColorAt(leafIndex, leafColor);
+      leafIndex += 1;
+    }
+  });
+  leaves.instanceMatrix.needsUpdate = true;
+  if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+  leaves.frustumCulled = false;
+  foliage.add(leaves);
+
+  // Curtain rod, rings, and curtains
+  addCylinder(scene, 0.022, 0.022, windowWidth + 0.72, 16, materials.bronze, 3.04, 2.67, windowMidZ, {
+    rotation: [Math.PI / 2, 0, 0],
+    cast: false,
+  });
+  addSphere(scene, 0.05, 14, materials.bronze, 3.04, 2.67, windowMidZ - windowWidth / 2 - 0.36, {
+    cast: false,
+  });
+  addSphere(scene, 0.05, 14, materials.bronze, 3.04, 2.67, windowMidZ + windowWidth / 2 + 0.36, {
+    cast: false,
+  });
+  for (let i = 0; i < 10; i += 1) {
+    const z = windowMidZ - windowWidth / 2 - 0.08 + (i * (windowWidth + 0.16)) / 9;
+    addTorus(scene, 0.036, 0.007, 6, 14, materials.bronze, 3.04, 2.665, z, {
+      cast: false,
+      pick: false,
+    });
+  }
+
+  function makeCurtainGeometry(width, height) {
+    const geometry = new THREE.PlaneGeometry(width, height, 40, 10);
+    const position = geometry.attributes.position;
+    for (let i = 0; i < position.count; i += 1) {
+      const x = position.getX(i);
+      const y = position.getY(i);
+      const across = (x + width / 2) / width;
+      const vertical = (y + height / 2) / height;
+      const depth =
+        0.072 * Math.sin(across * Math.PI * 2 * 6) * (0.72 + 0.28 * (1 - vertical)) +
+        0.018 * Math.sin(across * Math.PI * 2 * 11 + 1.4);
+      position.setZ(i, depth);
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+
+  const curtainWidth = 1.76;
+  const curtainHeight = 1.76;
+  const curtainGeometry = makeCurtainGeometry(curtainWidth, curtainHeight);
+  const curtainMat = materials.curtain;
+
+  const leftCurtainGroup = new THREE.Group();
+  leftCurtainGroup.position.set(3.05, 1.74, windowMinZ - 0.03);
+  leftCurtainGroup.rotation.y = -Math.PI / 2;
+  scene.add(leftCurtainGroup);
+  const leftCurtain = new THREE.Mesh(curtainGeometry, curtainMat);
+  leftCurtain.position.x = curtainWidth / 2;
+  finish(leftCurtain, leftCurtainGroup, { cast: false, receive: true });
+
+  const rightCurtainGroup = new THREE.Group();
+  rightCurtainGroup.position.set(3.05, 1.74, windowMaxZ + 0.03);
+  rightCurtainGroup.rotation.y = -Math.PI / 2;
+  scene.add(rightCurtainGroup);
+  const rightCurtain = new THREE.Mesh(curtainGeometry, curtainMat);
+  rightCurtain.position.x = -curtainWidth / 2;
+  finish(rightCurtain, rightCurtainGroup, { cast: false, receive: true });
+
+  setAction(leftCurtainGroup, 'curtains');
+  setAction(rightCurtainGroup, 'curtains');
+  interactive.curtains = leftCurtainGroup;
+  const curtains = [
+    { group: leftCurtainGroup, mesh: leftCurtain, phase: 0 },
+    { group: rightCurtainGroup, mesh: rightCurtain, phase: 1.8 },
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Bed
+  // ---------------------------------------------------------------------------
+
+  const bed = new THREE.Group();
+  bed.name = 'bed';
+  bed.position.set(-2.33, 0, 0.52);
+  scene.add(bed);
+  setAction(bed, 'bed');
+
+  for (const x of [-0.7, 0.7]) {
+    for (const z of [-1.06, 1.06]) {
+      addBox(bed, 0.09, 0.08, 0.09, materials.woodDark, x, 0.04, z);
+    }
+  }
+  addRounded(bed, 1.63, 0.3, 2.43, 0.045, materials.wood, 0, 0.19, 0);
+  addRounded(bed, 1.68, 0.82, 0.09, 0.035, materials.wood, 0, 0.45, -1.26);
+  addRounded(bed, 1.54, 0.24, 2.32, 0.085, materials.mattress, 0, 0.45, 0);
+
+  // Floral duvet with drops at the foot and room-facing side.
+  addRounded(bed, 1.62, 0.17, 1.28, 0.075, materials.duvet, 0, 0.622, 0.59);
+  addRounded(bed, 1.6, 0.34, 0.065, 0.026, materials.duvet, 0, 0.5, 1.225);
+  addRounded(bed, 0.062, 0.36, 1.26, 0.026, materials.duvet, 0.823, 0.47, 0.59);
+
+  // Olive blanket layered over the head half.
+  addRounded(bed, 1.64, 0.13, 1.14, 0.06, materials.olive, 0, 0.692, -0.415);
+  addRounded(bed, 1.66, 0.1, 0.14, 0.045, materials.olive, 0, 0.71, 0.13);
+  addRounded(bed, 0.062, 0.42, 1.12, 0.026, materials.olive, 0.832, 0.49, -0.415);
+
+  // Pillow
+  const pillow = addRounded(bed, 0.94, 0.16, 0.5, 0.075, materials.pillow, 0.02, 0.825, -0.72, {
+    rotation: [-0.13, 0.03, 0.02],
+  });
+  pillow.name = 'pillow';
+
+  // ---------------------------------------------------------------------------
+  // Desk and storage
+  // ---------------------------------------------------------------------------
+
+  const desk = new THREE.Group();
+  desk.name = 'desk';
+  scene.add(desk);
+  const deskTop = 0.9175;
+
+  addRounded(desk, 1.28, 0.075, 5.4, 0.035, materials.wood, 2.4, 0.88, 0.05);
+  addRounded(desk, 1.61, 0.075, 1.02, 0.035, materials.wood, 0.955, 0.88, -2.2);
+
+  // Drawer cabinet under the window end of the desk.
+  addRounded(desk, 1.1, 0.76, 1.1, 0.02, materials.woodShelf, 2.47, 0.465, -2.05);
+  [0.23, 0.46, 0.69].forEach((y) => {
+    addBox(desk, 0.026, 0.19, 0.84, materials.woodFront, 1.905, y, -2.05);
+    addSphere(desk, 0.019, 10, materials.brass, 1.885, y, -1.84);
+  });
+
+  // Desk support near the chair.
+  addBox(desk, 1.12, 0.82, 0.07, materials.woodShelf, 2.46, 0.43, 1.92);
+  addBox(desk, 1.12, 0.06, 0.7, materials.woodShelf, 2.46, 0.055, 1.92);
+
+  // Small cabinet under the return.
+  addBox(desk, 0.56, 0.76, 0.72, materials.woodShelf, 0.45, 0.465, -2.25);
+  addBox(desk, 0.46, 0.2, 0.026, materials.woodFront, 0.45, 0.25, -1.885);
+  addBox(desk, 0.46, 0.2, 0.026, materials.woodFront, 0.45, 0.49, -1.885);
+  addSphere(desk, 0.019, 10, materials.brass, 0.45, 0.3, -1.865);
+  addSphere(desk, 0.019, 10, materials.brass, 0.45, 0.54, -1.865);
+
+  // ---------------------------------------------------------------------------
+  // Bookshelf on the back wall
+  // ---------------------------------------------------------------------------
+
+  const shelf = new THREE.Group();
+  shelf.name = 'bookshelf';
+  shelf.position.set(-2.05, 0, -2.58);
+  scene.add(shelf);
+
+  addRounded(shelf, 1.68, 0.5, 0.42, 0.025, materials.woodShelf, 0, 0.31, 0.01);
+  addBox(shelf, 0.74, 0.32, 0.026, materials.woodFront, -0.4, 0.31, 0.227);
+  addBox(shelf, 0.74, 0.32, 0.026, materials.woodFront, 0.4, 0.31, 0.227);
+  addSphere(shelf, 0.02, 10, materials.brass, -0.1, 0.31, 0.25);
+  addSphere(shelf, 0.02, 10, materials.brass, 0.1, 0.31, 0.25);
+
+  addBox(shelf, 1.6, 1.74, 0.018, materials.woodFront, 0, 1.43, -0.163, { cast: false });
+  addBox(shelf, 0.036, 1.76, 0.35, materials.woodShelf, -0.8, 1.43, 0);
+  addBox(shelf, 0.036, 1.76, 0.35, materials.woodShelf, 0.8, 1.43, 0);
+
+  const shelfLevels = [0.578, 1.001, 1.424, 1.847, 2.27];
+  shelfLevels.forEach((y) => {
+    addRounded(shelf, 1.61, 0.035, 0.35, 0.012, materials.woodShelf, 0, y, 0);
+  });
+  const shelfSurface = (index) => shelfLevels[index] + 0.0175;
+
+  function addBookRow(parent, { startX, maxX, baseY, z, seed, limit = 26 }) {
+    const rnd = mulberry32(seed);
+    let x = startX;
+    let count = 0;
+    while (count < limit) {
+      const w = 0.032 + rnd() * 0.036;
+      if (x + w > maxX) break;
+      const h = 0.235 + rnd() * 0.12;
+      const d = 0.2 + rnd() * 0.038;
+      const zOffset = (rnd() - 0.5) * 0.025;
+      const material = bookMats[Math.floor(rnd() * bookMats.length)];
+      addBox(parent, w, h, d, material, x + w / 2, baseY + h / 2, z + zOffset, { cast: true });
+      if (rnd() < 0.32) {
+        const bandY = baseY + h * (rnd() > 0.5 ? 0.3 : 0.74);
+        addBox(parent, w * 0.84, 0.018, 0.006, materials.goldBand, x + w / 2, bandY, z + zOffset + d / 2 + 0.004, {
+          cast: false,
+        });
+      }
+      x += w + 0.006 + (rnd() < 0.12 ? 0.024 : 0);
+      count += 1;
+    }
+    return x;
+  }
+
+  addBookRow(shelf, { startX: -0.74, maxX: 0.72, baseY: shelfSurface(0), z: 0.03, seed: 12, limit: 26 });
+  addBookRow(shelf, { startX: -0.74, maxX: 0.12, baseY: shelfSurface(1), z: 0.03, seed: 29, limit: 13 });
+  addBookRow(shelf, { startX: -0.74, maxX: -0.08, baseY: shelfSurface(2), z: 0.03, seed: 41, limit: 12 });
+  addBookRow(shelf, { startX: -0.74, maxX: -0.2, baseY: shelfSurface(3), z: 0.03, seed: 57, limit: 9 });
+
+  function addFlatBook(parent, x, yBase, z, w, thickness, depth, material, yaw = 0) {
+    const group = new THREE.Group();
+    group.position.set(x, yBase + thickness / 2, z);
+    group.rotation.y = yaw;
+    parent.add(group);
+    addBox(group, w, thickness, depth, material, 0, 0, 0, { cast: true });
+    addBox(group, w * 0.94, thickness * 0.56, 0.006, materials.page, 0, 0, depth / 2 + 0.003, {
+      cast: false,
+    });
+    return group;
+  }
+
+  // Shelf 2 right side: a small stack and a vase.
+  addFlatBook(shelf, 0.38, shelfSurface(1) - 0.001, 0.035, 0.3, 0.04, 0.22, bookMats[3], 0.05);
+  addFlatBook(shelf, 0.39, shelfSurface(1) + 0.039, 0.04, 0.26, 0.035, 0.2, bookMats[5], -0.08);
+  addSphere(shelf, 0.08, 16, materials.terracotta, 0.64, shelfSurface(1) + 0.08, 0.02).scale.set(1, 0.9, 1);
+  addCylinder(shelf, 0.045, 0.06, 0.05, 16, materials.terracotta, 0.64, shelfSurface(1) + 0.17, 0.02);
+
+  // Framed art on shelf 3.
+  function addFramedArt(parent, { x, y, z, width, height, texture, wrapperRotationY = 0, lean = 0 }) {
+    const wrapper = new THREE.Group();
+    wrapper.position.set(x, y, z);
+    wrapper.rotation.y = wrapperRotationY;
+    parent.add(wrapper);
+    const inner = new THREE.Group();
+    inner.rotation.x = -lean;
+    wrapper.add(inner);
+    const artMaterial = makeMat({ map: texture, roughness: 0.9 });
+    addBox(inner, width + 0.055, height + 0.055, 0.032, materials.frame, 0, height / 2 + 0.01, 0);
+    addBox(inner, width, height, 0.008, artMaterial, 0, height / 2 + 0.01, 0.021, { cast: false });
+    return wrapper;
+  }
+
+  addFramedArt(shelf, {
+    x: 0.37,
+    y: shelfSurface(2),
+    z: 0.035,
+    width: 0.26,
+    height: 0.31,
+    texture: textures.artA,
+    lean: 0.13,
+  });
+  addSphere(shelf, 0.07, 14, materials.ceramic, 0.64, shelfSurface(2) + 0.07, 0.05).scale.set(1, 1.05, 1);
+  addSphere(shelf, 0.052, 14, materials.ceramic, 0.64, shelfSurface(2) + 0.145, 0.05).scale.set(1, 0.7, 1);
+
+  function addPottedPlant(parent, x, yBase, z, options = {}) {
+    const scale = options.scale ?? 1;
+    const seed = options.seed ?? 1;
+    const leaves = options.leaves ?? 11;
+    const spread = options.spread ?? 0.12;
+    const potMat = options.potMaterial ?? materials.terracotta;
+    const rnd = mulberry32(seed);
+    addCylinder(parent, 0.08 * scale, 0.06 * scale, 0.135 * scale, 18, potMat, x, yBase + 0.0675 * scale, z);
+    addCylinder(parent, 0.09 * scale, 0.09 * scale, 0.022 * scale, 18, potMat, x, yBase + 0.136 * scale, z);
+    for (let i = 0; i < leaves; i += 1) {
+      const angle = rnd() * Math.PI * 2;
+      const r = spread * scale * (0.15 + rnd() * 0.95);
+      const lx = x + Math.cos(angle) * r;
+      const lz = z + Math.sin(angle) * r * 0.72;
+      const ly = yBase + (0.17 + rnd() * 0.16) * scale - (options.trailing && rnd() > 0.5 ? rnd() * 0.08 : 0);
+      const leaf = addSphere(
+        parent,
+        1,
+        7,
+        options.leafMats?.[Math.floor(rnd() * options.leafMats.length)] ??
+          leafMats[Math.floor(rnd() * leafMats.length)],
+        lx,
+        ly,
+        lz,
+        { cast: options.cast !== false },
+      );
+      leaf.scale.set(
+        (0.07 + rnd() * 0.035) * scale,
+        (0.026 + rnd() * 0.014) * scale,
+        (0.048 + rnd() * 0.028) * scale,
+      );
+      leaf.rotation.set(rnd() * 1.5, rnd() * Math.PI * 2, rnd() * 1.5);
+    }
+    if (options.trailing) {
+      for (let i = 0; i < 4; i += 1) {
+        const leaf = addSphere(parent, 1, 7, leafMats[i % leafMats.length], x + 0.11 * scale + i * 0.025, yBase - 0.02 - i * 0.065, z + 0.18 * scale, {
+          cast: true,
+        });
+        leaf.scale.set(0.055 * scale, 0.03 * scale, 0.075 * scale);
+        leaf.rotation.set(0.6, 0.4 * i, 0.4);
+      }
+    }
+  }
+
+  // Shelf 4: plant + small frame.
+  addPottedPlant(shelf, 0.3, shelfSurface(3), 0.03, { scale: 0.92, seed: 77, leaves: 9, spread: 0.1 });
+  addFramedArt(shelf, {
+    x: 0.58,
+    y: shelfSurface(3),
+    z: 0.015,
+    width: 0.2,
+    height: 0.25,
+    texture: textures.artC,
+    lean: 0.12,
+  });
+
+  // Top of the bookcase
+  addPottedPlant(shelf, -0.54, shelfSurface(4), 0.02, {
+    scale: 1,
+    seed: 91,
+    leaves: 12,
+    spread: 0.13,
+    trailing: true,
+    potMaterial: materials.ceramic,
+  });
+  addFlatBook(shelf, 0.0, shelfSurface(4), 0.02, 0.33, 0.045, 0.23, bookMats[1], 0.06);
+  addFlatBook(shelf, 0.02, shelfSurface(4) + 0.044, 0.02, 0.29, 0.04, 0.21, bookMats[5], -0.05);
+  addFramedArt(shelf, {
+    x: 0.46,
+    y: shelfSurface(4),
+    z: -0.02,
+    width: 0.25,
+    height: 0.32,
+    texture: textures.artB,
+    lean: 0.14,
+  });
+
+  // ---------------------------------------------------------------------------
+  // Floating shelves on the left wall
+  // ---------------------------------------------------------------------------
+
+  addRounded(scene, 0.25, 0.045, 1.3, 0.018, materials.woodShelf, -3.07, 1.62, 0.45);
+  addRounded(scene, 0.25, 0.045, 0.88, 0.018, materials.woodShelf, -3.07, 2.12, -0.18);
+
+  addFramedArt(scene, {
+    x: -3.11,
+    y: 1.643,
+    z: -0.05,
+    width: 0.33,
+    height: 0.44,
+    texture: textures.artB,
+    wrapperRotationY: Math.PI / 2,
+    lean: 0.14,
+  });
+  addFramedArt(scene, {
+    x: -3.11,
+    y: 1.643,
+    z: 0.3,
+    width: 0.22,
+    height: 0.3,
+    texture: textures.artA,
+    wrapperRotationY: Math.PI / 2,
+    lean: 0.14,
+  });
+  addPottedPlant(scene, -3.06, 1.643, 0.82, {
+    scale: 0.82,
+    seed: 33,
+    leaves: 9,
+    spread: 0.1,
+    trailing: true,
+    potMaterial: materials.ceramic,
+  });
+
+  // Books lying on the upper shelf, built in world space.
+  addFlatBook(scene, -3.06, 2.143, -0.36, 0.28, 0.04, 0.22, bookMats[2], Math.PI / 2);
+  addFlatBook(scene, -3.065, 2.183, -0.35, 0.25, 0.035, 0.2, bookMats[1], Math.PI / 2 + 0.08);
+  addSphere(scene, 0.065, 14, materials.terracotta, -3.06, 2.143 + 0.065, 0.02).scale.set(1, 1.1, 1);
+
+  // ---------------------------------------------------------------------------
+  // Desk chair
+  // ---------------------------------------------------------------------------
+
+  const chair = new THREE.Group();
+  chair.name = 'chair';
+  chair.position.set(0.72, 0, 0.52);
+  chair.rotation.y = 2.16;
+  scene.add(chair);
+
+  addCylinder(chair, 0.036, 0.046, 0.3, 16, materials.metalDark, 0, 0.26, 0);
+  for (let i = 0; i < 5; i += 1) {
+    const angle = 0.3 + (i * Math.PI * 2) / 5;
+    const cx = Math.cos(angle) * 0.17;
+    const cz = Math.sin(angle) * 0.17;
+    addBox(chair, 0.34, 0.034, 0.042, materials.metalDark, cx, 0.075, cz, {
+      rotation: [0, -angle, 0],
+    });
+    addSphere(chair, 0.036, 10, materials.dark, Math.cos(angle) * 0.33, 0.036, Math.sin(angle) * 0.33);
+  }
+  addRounded(chair, 0.54, 0.05, 0.52, 0.04, materials.metalDark, 0, 0.425, 0.0);
+  addRounded(chair, 0.53, 0.105, 0.5, 0.05, materials.chairFabric, 0, 0.495, 0.02);
+  addRounded(chair, 0.5, 0.64, 0.08, 0.038, materials.chairFabric, 0, 0.86, -0.26, {
+    rotation: [-0.14, 0, 0],
+  });
+  addRounded(chair, 0.075, 0.33, 0.045, 0.02, materials.metalDark, 0, 0.74, -0.315, {
+    rotation: [-0.14, 0, 0],
+  });
+  for (const side of [-1, 1]) {
+    addBox(chair, 0.04, 0.23, 0.05, materials.metalDark, side * 0.305, 0.62, -0.03);
+    addRounded(chair, 0.062, 0.042, 0.34, 0.022, materials.chairFabric, side * 0.305, 0.75, -0.05);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Monitor, keyboard, mouse
+  // ---------------------------------------------------------------------------
+
+  const monitorGroup = new THREE.Group();
+  monitorGroup.name = 'monitor';
+  monitorGroup.position.set(2.23, 1.39, -0.55);
+  monitorGroup.rotation.y = -0.92;
+  scene.add(monitorGroup);
+  setAction(monitorGroup, 'monitor');
+
+  addRounded(monitorGroup, 0.34, 0.03, 0.24, 0.012, materials.aluminum, 0, deskTop - 1.39 + 0.015, -0.01);
+  addRounded(monitorGroup, 0.085, 0.2, 0.052, 0.018, materials.aluminum, 0, -0.365, -0.035);
+  addRounded(monitorGroup, 0.96, 0.62, 0.05, 0.035, materials.monitor, 0, 0, 0);
+  addCylinder(monitorGroup, 0.012, 0.012, 0.004, 16, materials.woodDark, 0, -0.267, 0.027, {
+    rotation: [Math.PI / 2, 0, 0],
+    cast: false,
+  });
+
+  const screenCanvas = document.createElement('canvas');
+  screenCanvas.width = 900;
+  screenCanvas.height = 500;
+  const screenTexture = new THREE.CanvasTexture(screenCanvas);
+  screenTexture.colorSpace = THREE.SRGBColorSpace;
+  screenTexture.anisotropy = 4;
+  screenTexture.needsUpdate = true;
+  const screenMaterial = new THREE.MeshBasicMaterial({ map: screenTexture, toneMapped: false });
+  const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.482), screenMaterial);
+  screenMesh.position.set(0, 0.035, 0.0285);
+  finish(screenMesh, monitorGroup, { cast: false, receive: false });
+
+  const monitorLight = new THREE.PointLight(0xd4e6c3, 0.35, 2.2, 2);
+  monitorLight.position.set(0, -0.02, 0.62);
+  monitorGroup.add(monitorLight);
+
+  const monitorFront = new THREE.Vector2(-0.7956, 0.6058);
+  const monitorRight = new THREE.Vector2(0.6058, 0.7956);
+  const monitorWorld = new THREE.Vector2(2.23, -0.55);
+
+  // Keyboard
+  const keyboard = new THREE.Group();
+  keyboard.position.set(1.62, deskTop + 0.014, -0.12);
+  keyboard.rotation.y = -0.92;
+  scene.add(keyboard);
+  addRounded(keyboard, 0.62, 0.024, 0.2, 0.012, materials.cream, 0, 0, 0, { cast: true });
+  const keysMaterial = makeMat({ map: textures.keyboard, roughness: 0.82 });
+  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.57, 0.16), keysMaterial);
+  keys.rotation.x = -Math.PI / 2;
+  keys.position.set(0, 0.0128, 0);
+  finish(keys, keyboard, { cast: false, receive: true });
+
+  // Mouse
+  const mouseX = monitorWorld.x + monitorFront.x * 0.74 + monitorRight.x * 0.42;
+  const mouseZ = monitorWorld.y + monitorFront.y * 0.74 + monitorRight.y * 0.42;
+  addRounded(scene, 0.07, 0.03, 0.11, 0.03, materials.cream, mouseX, deskTop + 0.017, mouseZ, {
+    rotation: [0, -0.92, 0],
+  });
+
+  // ---------------------------------------------------------------------------
+  // Speakers
+  // ---------------------------------------------------------------------------
+
+  function addSpeaker(x, z) {
+    const group = new THREE.Group();
+    group.position.set(x, deskTop, z);
+    group.rotation.y = -0.92;
+    scene.add(group);
+    addRounded(group, 0.21, 0.33, 0.23, 0.025, materials.speakerBody, 0, 0.165, 0);
+    addRounded(group, 0.18, 0.29, 0.014, 0.012, makeMat({ color: 0x272c27, roughness: 0.8 }), 0, 0.165, 0.117, {
+      cast: false,
+    });
+    addCylinder(group, 0.07, 0.07, 0.018, 24, materials.speakerCone, 0, 0.115, 0.128, {
+      rotation: [Math.PI / 2, 0, 0],
+      cast: false,
+    });
+    addTorus(group, 0.072, 0.01, 8, 24, materials.metalDark, 0, 0.115, 0.139, { cast: false });
+    addSphere(group, 0.032, 14, materials.speakerCone, 0, 0.255, 0.132, { cast: false });
+  }
+
+  addSpeaker(
+    monitorWorld.x + monitorRight.x * -0.66 + monitorFront.x * -0.1,
+    monitorWorld.y + monitorRight.y * -0.66 + monitorFront.y * -0.1,
+  );
+  addSpeaker(
+    monitorWorld.x + monitorRight.x * 0.66 + monitorFront.x * -0.1,
+    monitorWorld.y + monitorRight.y * 0.66 + monitorFront.y * -0.1,
+  );
+
+  // ---------------------------------------------------------------------------
+  // Desk lamp
+  // ---------------------------------------------------------------------------
+
+  const lamp = new THREE.Group();
+  lamp.name = 'lamp';
+  lamp.position.set(1.56, deskTop, -1.86);
+  scene.add(lamp);
+  setAction(lamp, 'lamp');
+  addCylinder(lamp, 0.105, 0.115, 0.028, 28, materials.brass, 0, 0.014, 0);
+  addCylinder(lamp, 0.012, 0.015, 0.33, 14, materials.brass, 0, 0.165, 0);
+  addSphere(lamp, 0.024, 12, materials.brass, 0, 0.335, 0);
+  addCylinder(lamp, 0.075, 0.2, 0.22, 32, materials.lampShade, 0, 0.38, 0, {
+    openEnded: true,
+    cast: false,
+  });
+  addSphere(lamp, 0.045, 16, materials.lampBulb, 0, 0.345, 0, { cast: false });
+  addCylinder(lamp, 0.07, 0.07, 0.012, 24, materials.brass, 0, 0.49, 0, { cast: false });
+  addHit(lamp, 'lamp', 0.52, 0.56, 0.52, 0, 0.32, 0);
+
+  const lampLight = new THREE.PointLight(0xffb86b, 10, 5.4, 1.8);
+  lampLight.position.set(1.56, deskTop + 0.34, -1.86);
+  scene.add(lampLight);
+  const LAMP_MAX = 14;
+
+  // ---------------------------------------------------------------------------
+  // Mug, pen cup, flowers, book stack
+  // ---------------------------------------------------------------------------
+
+  const mugX = 2.18;
+  const mugZ = 0.98;
+  addCylinder(scene, 0.105, 0.1, 0.012, 28, materials.ceramic, mugX, deskTop + 0.006, mugZ);
+  addCylinder(scene, 0.06, 0.052, 0.105, 28, materials.ceramic, mugX, deskTop + 0.0645, mugZ);
+  addCylinder(scene, 0.052, 0.052, 0.008, 28, materials.coffee, mugX, deskTop + 0.11, mugZ, { cast: false });
+  addTorus(scene, 0.035, 0.011, 10, 22, materials.ceramic, mugX + 0.064, deskTop + 0.068, mugZ, {
+    rotation: [0, -0.35, 0],
+  });
+
+  // Pen cup
+  const penX = 2.36;
+  const penZ = 1.22;
+  addCylinder(scene, 0.06, 0.052, 0.11, 24, materials.terracotta, penX, deskTop + 0.055, penZ);
+  const pencilMats = [0x9a5a43, 0xd0a259, 0x314250, 0xe1d6c2, 0x60704f, 0xb36c50];
+  const pencilRandom = mulberry32(131);
+  for (let i = 0; i < 7; i += 1) {
+    const angle = (i / 7) * Math.PI * 2 + 0.3;
+    const dx = Math.cos(angle) * 0.016;
+    const dz = Math.sin(angle) * 0.016;
+    addStick(
+      scene,
+      [penX + dx, deskTop + 0.02, penZ + dz],
+      [penX + dx * 2.6 + pencilRandom() * 0.025, deskTop + 0.16 + pencilRandom() * 0.055, penZ + dz * 2.6],
+      0.006,
+      0.006,
+      makeMat({ color: pencilMats[i % pencilMats.length], roughness: 0.7 }),
+      { radialSegments: 5, cast: false },
+    );
+  }
+
+  // Glass vase and flowers on the return desk
+  const vaseX = 0.95;
+  const vaseZ = -2.18;
+  const vaseBaseY = deskTop;
+  addCylinder(scene, 0.085, 0.07, 0.26, 24, materials.glass, vaseX, vaseBaseY + 0.13, vaseZ, {
+    cast: false,
+    receive: false,
+  });
+  addCylinder(scene, 0.066, 0.062, 0.01, 20, makeMat({ color: 0x8fa98c, roughness: 0.18 }), vaseX, vaseBaseY + 0.005, vaseZ, {
+    cast: false,
+  });
+
+  const flowerRandom = mulberry32(173);
+  const flowerEnds = [
+    [-0.17, 0.5, 0.02],
+    [-0.07, 0.62, -0.04],
+    [0.02, 0.52, 0.06],
+    [0.13, 0.6, -0.02],
+    [0.2, 0.46, 0.07],
+    [-0.02, 0.42, 0.1],
+    [-0.23, 0.4, 0.08],
+  ];
+  flowerEnds.forEach(([dx, height, dz], index) => {
+    const base = [vaseX + dx * 0.3, vaseBaseY + 0.1, vaseZ + dz * 0.3];
+    const top = [vaseX + dx, vaseBaseY + height, vaseZ + dz];
+    addStick(scene, base, top, 0.006, 0.008, materials.stem, {
+      radialSegments: 5,
+      cast: false,
+    });
+    const scale = 0.9 + flowerRandom() * 0.22;
+    const mat = flowerMats[index % flowerMats.length];
+    for (let petal = 0; petal < 5; petal += 1) {
+      const angle = (petal / 5) * Math.PI * 2 + index * 0.6;
+      const petalMesh = addSphere(
+        scene,
+        1,
+        8,
+        mat,
+        top[0] + Math.cos(angle) * 0.036 * scale,
+        top[1] + Math.sin(angle) * 0.03 * scale,
+        top[2] + 0.014,
+        { cast: false },
+      );
+      petalMesh.scale.set(0.035 * scale, 0.032 * scale, 0.02 * scale);
+    }
+    addSphere(scene, 0.017 * scale, 8, materials.flowerCenter, top[0], top[1], top[2] + 0.03, {
+      cast: false,
+    });
+    if (index % 2 === 0) {
+      const midX = vaseX + dx * 0.62;
+      const midY = vaseBaseY + height * 0.58;
+      const midZ = vaseZ + dz * 0.62;
+      const leaf = addSphere(scene, 1, 7, leafMats[index % leafMats.length], midX + 0.035, midY, midZ + 0.005, {
+        cast: false,
+      });
+      leaf.scale.set(0.058, 0.014, 0.085);
+      leaf.rotation.z = index % 4 === 0 ? 0.65 : -0.65;
+    }
+  });
+
+  // Book stack at the near end of the desk
+  addFlatBook(scene, 2.6, deskTop, 2.22, 0.38, 0.052, 0.28, bookMats[1], 0.06);
+  addFlatBook(scene, 2.59, deskTop + 0.051, 2.21, 0.34, 0.044, 0.25, bookMats[5], -0.05);
+  addFlatBook(scene, 2.61, deskTop + 0.094, 2.23, 0.31, 0.046, 0.24, bookMats[9], 0.1);
+  addFlatBook(scene, 2.6, deskTop + 0.139, 2.22, 0.27, 0.038, 0.21, bookMats[3], -0.08);
+
+  // ---------------------------------------------------------------------------
+  // Dust motes in the window light
+  // ---------------------------------------------------------------------------
+
+  const dustRandom = mulberry32(233);
+  const dustCount = mobile ? 34 : 54;
+  const dustBase = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i += 1) {
+    dustBase[i * 3] = 0.7 + dustRandom() * 2.2;
+    dustBase[i * 3 + 1] = 0.85 + dustRandom() * 1.55;
+    dustBase[i * 3 + 2] = -1.65 + dustRandom() * 3.0;
+  }
+  const dustGeometry = new THREE.BufferGeometry();
+  dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustBase.slice(), 3));
+  const dustMaterial = new THREE.PointsMaterial({
+    color: 0xffe6bc,
+    size: 0.021,
+    transparent: true,
+    opacity: 0.46,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  const dust = new THREE.Points(dustGeometry, dustMaterial);
+  dust.frustumCulled = false;
+  scene.add(dust);
+
+  // ---------------------------------------------------------------------------
+  // Lights
+  // ---------------------------------------------------------------------------
+
+  const hemi = new THREE.HemisphereLight(0xfff1e3, 0x2b2318, 0.78);
+  scene.add(hemi);
+
+  const ambient = new THREE.AmbientLight(0xfff2e5, 0.24);
+  scene.add(ambient);
+
+  const sun = new THREE.DirectionalLight(0xffeed9, 2.5);
+  sun.position.set(8.5, 7.5, 4.5);
+  sun.target.position.set(-1.0, 0.3, -0.5);
+  sun.castShadow = true;
+  const shadowSize = mobile ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 26;
+  sun.shadow.camera.left = -7;
+  sun.shadow.camera.right = 7;
+  sun.shadow.camera.top = 7;
+  sun.shadow.camera.bottom = -5;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.035;
+  sun.shadow.radius = 3;
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun);
+  scene.add(sun.target);
+
+  const fill = new THREE.DirectionalLight(0xd9e5d3, 0.52);
+  fill.position.set(-4, 4.5, 6);
+  fill.target.position.set(0, 1, -1);
+  scene.add(fill);
+  scene.add(fill.target);
+
+  const baseLights = {
+    hemi: hemi.intensity,
+    ambient: ambient.intensity,
+    sun: sun.intensity,
+    fill: fill.intensity,
+  };
+
+  // ---------------------------------------------------------------------------
+  // Runtime controls
+  // ---------------------------------------------------------------------------
+
+  const dustPosition = dustGeometry.attributes.position;
+
+  function update({ time = 0, lamp = 1, curtainsOpen = 1, restDim = 0, monitorGlow = 0, motion = true }) {
+    const open = Math.max(0, Math.min(1, curtainsOpen));
+    const dim = Math.max(0, Math.min(1, restDim));
+    const lampLevel = Math.max(0, Math.min(1, lamp));
+
+    materials.lampShade.emissiveIntensity = 0.02 + lampLevel * 1.35;
+    materials.lampBulb.emissiveIntensity = 0.05 + lampLevel * 3.6;
+    lampLight.intensity = LAMP_MAX * lampLevel;
+
+    hemi.intensity = baseLights.hemi * (1 - dim * 0.4);
+    ambient.intensity = baseLights.ambient * (1 - dim * 0.35);
+    sun.intensity = baseLights.sun * (1 - dim * 0.42) * (0.36 + 0.64 * open);
+    fill.intensity = baseLights.fill * (1 - dim * 0.42) * (1 + (1 - open) * 0.16);
+    monitorLight.intensity = (0.35 + monitorGlow * 2.1) * (1 - dim * 0.35);
+
+    const scale = 0.24 + 0.76 * (1 - open);
+    curtains.forEach(({ group, mesh, phase }, index) => {
+      group.scale.x = scale;
+      if (motion) {
+        group.rotation.y = -Math.PI / 2 + Math.sin(time * 0.55 + phase) * 0.008 * open;
+        mesh.rotation.z = Math.sin(time * 0.82 + phase + index) * 0.005 * (0.3 + open);
+      } else {
+        group.rotation.y = -Math.PI / 2;
+        mesh.rotation.z = 0;
+      }
+    });
+
+    if (motion) {
+      foliage.position.z = Math.sin(time * 0.42) * 0.04 * (0.25 + 0.75 * open);
+      foliage.position.y = Math.sin(time * 0.31 + 0.8) * 0.015 * open;
+      foliage.rotation.x = Math.sin(time * 0.29) * 0.006 * open;
+      foliage.rotation.y = Math.sin(time * 0.23 + 1.0) * 0.01 * open;
+    } else {
+      foliage.position.set(0, 0, 0);
+      foliage.rotation.set(0, 0, 0);
+    }
+
+    dustMaterial.opacity = 0.46 * (1 - dim * 0.5) * (0.25 + 0.75 * open);
+    dust.visible = dustMaterial.opacity > 0.02;
+    if (motion && dust.visible) {
+      for (let i = 0; i < dustCount; i += 1) {
+        const bx = dustBase[i * 3];
+        const by = dustBase[i * 3 + 1];
+        const bz = dustBase[i * 3 + 2];
+        dustPosition.setXYZ(
+          i,
+          bx + Math.sin(time * 0.16 + i * 1.7) * 0.05 * open,
+          by + Math.sin(time * 0.24 + i * 0.91) * 0.075,
+          bz + Math.cos(time * 0.13 + i * 1.1) * 0.035 * open,
+        );
+      }
+      dustPosition.needsUpdate = true;
+    }
+  }
+
+  update({ time: 0, lamp: 1, curtainsOpen: 1, restDim: 0, monitorGlow: 0, motion: false });
+
+  return {
+    pickables,
+    interactive,
+    screen: {
+      canvas: screenCanvas,
+      texture: screenTexture,
+    },
+    update,
+  };
+}
