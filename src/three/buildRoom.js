@@ -975,14 +975,14 @@ export function buildRoom(scene, textures) {
   // Lights
   // ---------------------------------------------------------------------------
 
-  const hemi = new THREE.HemisphereLight(0xfff1e3, 0x2b2318, 0.85);
+  const hemi = new THREE.HemisphereLight(0xfff1e3, 0x2b2318, 1.0);
   scene.add(hemi);
 
-  const ambient = new THREE.AmbientLight(0xfff2e5, 0.28);
+  const ambient = new THREE.AmbientLight(0xfff2e5, 0.35);
   scene.add(ambient);
 
-  const sun = new THREE.DirectionalLight(0xffeed9, 2.9);
-  sun.position.set(8.0, 8.0, 4.0);
+  const sun = new THREE.DirectionalLight(0xffeed9, 3.6);
+  sun.position.set(8.0, 8.0, 1.0);
   sun.target.position.set(-2.0, 0.4, 0.5);
   sun.castShadow = true;
   const shadowSize = mobile ? 1024 : 2048;
@@ -1000,17 +1000,30 @@ export function buildRoom(scene, textures) {
   scene.add(sun);
   scene.add(sun.target);
 
-  const fill = new THREE.DirectionalLight(0xd9e5d3, 0.52);
+  const fill = new THREE.DirectionalLight(0xd9e5d3, 0.7);
   fill.position.set(-4, 4.5, 6);
-  fill.target.position.set(0, 1, -1);
+  fill.target.position.set(-2.0, 0.6, 0.5);
   scene.add(fill);
   scene.add(fill.target);
+
+  const bedSpot = new THREE.SpotLight(0xffeed9, 4.5, 10, 0.7, 0.5, 1.2);
+  bedSpot.position.set(3.0, 2.8, -0.25);
+  bedSpot.target.position.set(-2.0, 0.5, 0.5);
+  bedSpot.castShadow = false;
+
+  const bedGlow = new THREE.PointLight(0xfff1dc, 1.6, 4.5, 2);
+  bedGlow.position.set(-2.0, 2.4, 0.5);
+  scene.add(bedGlow);
+  scene.add(bedSpot);
+  scene.add(bedSpot.target);
 
   const baseLights = {
     hemi: hemi.intensity,
     ambient: ambient.intensity,
     sun: sun.intensity,
     fill: fill.intensity,
+    bedSpot: bedSpot.intensity,
+    bedGlow: bedGlow.intensity,
   };
 
   // ---------------------------------------------------------------------------
@@ -1028,10 +1041,12 @@ export function buildRoom(scene, textures) {
     materials.lampBulb.emissiveIntensity = 0.05 + lampLevel * 3.6;
     lampLight.intensity = LAMP_MAX * lampLevel;
 
-    hemi.intensity = baseLights.hemi * (1 - dim * 0.3);
-    ambient.intensity = baseLights.ambient * (1 - dim * 0.25);
-    sun.intensity = baseLights.sun * (1 - dim * 0.30) * (0.36 + 0.64 * open);
-    fill.intensity = baseLights.fill * (1 - dim * 0.30) * (1 + (1 - open) * 0.16);
+    hemi.intensity = baseLights.hemi * (1 - dim * 0.2);
+    ambient.intensity = baseLights.ambient * (1 - dim * 0.15);
+    sun.intensity = baseLights.sun * (1 - dim * 0.20) * (0.36 + 0.64 * open);
+    fill.intensity = baseLights.fill * (1 - dim * 0.20) * (1 + (1 - open) * 0.16);
+    bedSpot.intensity = baseLights.bedSpot * (1 - dim * 0.20) * (0.4 + 0.6 * open);
+    bedGlow.intensity = baseLights.bedGlow * (1 - dim * 0.20);
     monitorLight.intensity = (0.35 + monitorGlow * 2.1) * (1 - dim * 0.35);
 
     const scale = 0.24 + 0.76 * (1 - open);
