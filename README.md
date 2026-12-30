@@ -22,6 +22,18 @@ npm run build
 npm run preview
 ```
 
+## Continue from your phone
+
+The repo includes a `.devcontainer` setup, so it can run as a cloud workspace in GitHub Codespaces. You need a GitHub account that can open Codespaces. GitHub's included usage rules apply.
+
+1. On your phone, sign in to GitHub as `Gimshi`.
+2. Open https://codespaces.new/Gimshi/lemmecheck.
+3. Wait for `npm ci` to finish. The dev server starts on port 5173. If it does not start, run `npm run dev` in the terminal.
+4. Open the **Ports** tab and tap the forwarded address for port 5173 (the "lemmecheck dev server" preview).
+5. Edit files in the Codespaces editor. Commit and push to `main`. On your laptop, run `git pull`.
+
+The cloud workspace holds the code, terminal, dev server, and preview. Task and rest data still stay in each browser's local storage, so they do not move between the phone and laptop yet.
+
 ## What works now
 
 ### The room
@@ -77,6 +89,9 @@ The 3D scene is built directly with Three.js rather than a renderer wrapper. Tha
 ## Project map
 
 ```text
+.devcontainer/
+  devcontainer.json        Node 22 cloud workspace, opens port 5173
+  start-dev.sh             starts the dev server when the workspace boots
 src/
   App.jsx                  room state, overlays, dock, loader
   main.jsx                 entry and font imports
@@ -125,14 +140,16 @@ The highest-impact fixes in this pass:
 - Made a phone hero framing of the desk and window, and a bed-centered rest view, instead of showing a cropped half-room.
 - Confirmed that controls stay at least 44px on small screens, including icon-only lamp and curtain buttons below 380px.
 
-## Next steps (not built yet)
+## Follow-ups, ranked (not built yet)
 
-1. Add a gentle ambient sound layer with a clear mute control, then test it on phone speakers.
-2. Add more room objects as real tools: a desk calendar note pad, a plant that tracks care days, or a small weather panel for the window. Each should earn its place with one honest data source.
-3. Add a desktop shell (Tauri is the smallest option) and a mobile shell after the web app has a stable storage schema and a backup/export path.
-4. Add installable PWA support and offline caching once the production host is chosen.
-5. Add optional sync across devices. That needs accounts and a backend, so it should stay separate from the local-first room.
-6. Add end-to-end tests around the task, timer, and focus flows before the next release.
+1. **Sync or backup across devices.** Tasks, history, and rest state live in one browser's storage, so a phone and a laptop will not share them. Start with export/import files, then add optional account sync.
+2. **Public hosting and an installable PWA with offline cache.** This lets you open the room from a phone home screen without a laptop or a Codespaces preview.
+3. **Rest timer reliability on locked phones.** The timer catches up from the end time, but the chime only plays while the page is awake. Add local notifications and test lock-screen and background behavior.
+4. **Real-device testing and adaptive 3D quality.** The scene is heavy for low-end phones. Measure frame rate, heat, and battery use, then lower pixel ratio or shadows when the device struggles.
+5. **Undo for task delete and task editing.** A mistap on a phone currently deletes a task with no undo. These are small changes with high trust value.
+6. **Automated checks on every push.** Add a CI workflow for the build and core task, timer, and focus flows, so edits made from a phone are safer.
+7. **More working room objects from honest data.** A desk calendar for daily notes, a plant for care days, or a simple weather panel for the window. Add these only after the daily core is dependable.
+8. **Desktop and mobile app shells.** Tauri for desktop and Capacitor for mobile, after the storage schema and backup path are stable.
 
 ## QA performed in this pass
 
