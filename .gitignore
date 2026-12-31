@@ -7,3 +7,5 @@ dist-ssr
 .DS_Store
 npm-debug.log*
 /freebuff-sites-build/
+
+*.blend1

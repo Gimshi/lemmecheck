@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "room": "lemmecheck bedroom shell",
+  "units": "meter",
+  "up_axis": "Z",
+  "front_axis": "-Y",
+  "interior": {
+    "x_min": -1.1,
+    "x_max": 1.1,
+    "y_min": -1.8,
+    "y_max": 1.8,
+    "z_min": 0.0,
+    "z_max": 2.65
+  },
+  "surfaces": {
+    "floor": 0.0,
+    "desk_top": 0.74,
+    "cabinet_top": 0.78,
+    "shelf_upper_top": 1.35,
+    "shelf_lower_top": 1.0,
+    "bookshelf_tier_rest_z": [0.78, 1.09575, 1.4115, 1.72725]
+  },
+  "slots": [
+    { "id": "slot_desk_lamp", "label": "Desk lamp", "surface": "desk_top", "position": [0.82, 1.12, 0.74], "rotation": [0, 0, 0], "facing": "-X", "size": [0.22, 0.22, 0.42] },
+    { "id": "slot_vase_flowers", "label": "Vase with flowers", "surface": "desk_top", "position": [0.84, 0.84, 0.74], "rotation": [0, 0, 0], "facing": "-X", "size": [0.14, 0.14, 0.36] },
+    { "id": "slot_monitor", "label": "Monitor", "surface": "desk_top", "position": [0.82, 0.2, 0.74], "rotation": [0, 0, 0], "facing": "-X", "size": [0.2, 0.58, 0.44] },
+    { "id": "slot_keyboard", "label": "Keyboard", "surface": "desk_top", "position": [0.74, 0.1, 0.74], "rotation": [0, 0, 0], "facing": "-X", "size": [0.14, 0.42, 0.02] },
+    { "id": "slot_speakers", "label": "Desktop speakers", "surface": "desk_top", "position": [0.86, -0.2, 0.74], "rotation": [0, 0, 0], "facing": "-X", "size": [0.16, 0.26, 0.22] },
+    { "id": "slot_mug", "label": "Coffee mug and saucer", "surface": "desk_top", "position": [0.72, -0.32, 0.74], "rotation": [0, 0, 0], "facing": "-X", "size": [0.15, 0.15, 0.1] },
+    { "id": "slot_pen_cup", "label": "Pen cup", "surface": "desk_top", "position": [0.66, -0.8, 0.74], "rotation": [0, 0, 0], "facing": "-X", "size": [0.09, 0.09, 0.14] },
+    { "id": "slot_photo_frame", "label": "Desk photo frame", "surface": "desk_top", "position": [0.9, -0.6, 0.74], "rotation": [0, 0, 0], "facing": "-X", "size": [0.05, 0.17, 0.22] },
+    { "id": "slot_book_stack", "label": "Foreground book stack", "surface": "desk_top", "position": [0.68, -1.14, 0.74], "rotation": [0, 0, 0], "facing": "-X", "size": [0.24, 0.32, 0.2] },
+
+    { "id": "slot_shelf_upper_1", "label": "Upper wall shelf, front", "surface": "shelf_upper_top", "position": [-1.0, 0.84, 1.35], "rotation": [0, 0, 0], "facing": "+X", "size": [0.16, 0.16, 0.24] },
+    { "id": "slot_shelf_upper_2", "label": "Upper wall shelf, middle", "surface": "shelf_upper_top", "position": [-1.0, 1.12, 1.35], "rotation": [0, 0, 0], "facing": "+X", "size": [0.16, 0.16, 0.24] },
+    { "id": "slot_shelf_upper_3", "label": "Upper wall shelf, back", "surface": "shelf_upper_top", "position": [-1.0, 1.44, 1.35], "rotation": [0, 0, 0], "facing": "+X", "size": [0.16, 0.16, 0.24] },
+    { "id": "slot_shelf_lower_1", "label": "Lower wall shelf, front", "surface": "shelf_lower_top", "position": [-1.0, 0.5, 1.0], "rotation": [0, 0, 0], "facing": "+X", "size": [0.16, 0.16, 0.26] },
+    { "id": "slot_shelf_lower_2", "label": "Lower wall shelf, middle", "surface": "shelf_lower_top", "position": [-1.0, 0.95, 1.0], "rotation": [0, 0, 0], "facing": "+X", "size": [0.16, 0.16, 0.26] },
+    { "id": "slot_shelf_lower_3", "label": "Lower wall shelf, back", "surface": "shelf_lower_top", "position": [-1.0, 1.42, 1.0], "rotation": [0, 0, 0], "facing": "+X", "size": [0.16, 0.16, 0.26] },
+
+    { "id": "slot_bookshelf_tier1_left", "label": "Bookshelf, bottom tier, left bay", "surface": "bookshelf_tier_1", "position": [-0.5, 1.64, 0.78], "rotation": [0, 0, 0], "facing": "-Y", "size": [0.8, 0.2, 0.26] },
+    { "id": "slot_bookshelf_tier1_right", "label": "Bookshelf, bottom tier, right bay", "surface": "bookshelf_tier_1", "position": [0.5, 1.64, 0.78], "rotation": [0, 0, 0], "facing": "-Y", "size": [0.8, 0.2, 0.26] },
+    { "id": "slot_bookshelf_tier2_left", "label": "Bookshelf, second tier, left bay", "surface": "bookshelf_tier_2", "position": [-0.5, 1.64, 1.09575], "rotation": [0, 0, 0], "facing": "-Y", "size": [0.8, 0.2, 0.26] },
+    { "id": "slot_bookshelf_tier2_right", "label": "Bookshelf, second tier, right bay", "surface": "bookshelf_tier_2", "position": [0.5, 1.64, 1.09575], "rotation": [0, 0, 0], "facing": "-Y", "size": [0.8, 0.2, 0.26] },
+    { "id": "slot_bookshelf_tier3_left", "label": "Bookshelf, third tier, left bay", "surface": "bookshelf_tier_3", "position": [-0.5, 1.64, 1.4115], "rotation": [0, 0, 0], "facing": "-Y", "size": [0.8, 0.2, 0.26] },
+    { "id": "slot_bookshelf_tier3_right", "label": "Bookshelf, third tier, right bay", "surface": "bookshelf_tier_3", "position": [0.5, 1.64, 1.4115], "rotation": [0, 0, 0], "facing": "-Y", "size": [0.8, 0.2, 0.26] },
+    { "id": "slot_bookshelf_tier4_left", "label": "Bookshelf, top tier, left bay", "surface": "bookshelf_tier_4", "position": [-0.5, 1.64, 1.72725], "rotation": [0, 0, 0], "facing": "-Y", "size": [0.8, 0.2, 0.26] },
+    { "id": "slot_bookshelf_tier4_right", "label": "Bookshelf, top tier, right bay", "surface": "bookshelf_tier_4", "position": [0.5, 1.64, 1.72725], "rotation": [0, 0, 0], "facing": "-Y", "size": [0.8, 0.2, 0.26] },
+
+    { "id": "slot_air_conditioner", "label": "Wall air conditioner", "surface": "back_wall", "position": [-0.3, 1.74, 2.34], "rotation": [0, 0, 0], "facing": "-Y", "size": [0.8, 0.22, 0.28] }
+  ]
+}
