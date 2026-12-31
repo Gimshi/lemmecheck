@@ -36,6 +36,8 @@ function placeTooltip(element, x, y) {
 export default function RoomStage({
   tasks,
   todayKey,
+  ledgerEntries,
+  currency,
   lampOn,
   curtainsOpen,
   restActive,
@@ -80,6 +82,10 @@ export default function RoomStage({
   useEffect(() => {
     worldRef.current?.setTasks(tasks, todayKey);
   }, [tasks, todayKey]);
+
+  useEffect(() => {
+    worldRef.current?.setLedger(ledgerEntries, currency, todayKey);
+  }, [ledgerEntries, currency, todayKey]);
 
   useEffect(() => {
     worldRef.current?.setLamp(lampOn);

@@ -1,7 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus, X } from 'lucide-react';
 import { formatHistoryDate, formatLongDate } from '../lib/date.js';
-import { formatMoney, formatNet, groupEntries, summarize } from '../lib/ledger.js';
+import {
+  CURRENCIES,
+  formatMoney,
+  formatNet,
+  groupEntries,
+  summarize,
+} from '../lib/ledger.js';
 import { useDialogFocus } from '../hooks/useDialogFocus.js';
 
 const PERIODS = [
@@ -15,7 +21,7 @@ function entryLabel(entry) {
   return entry.note || (entry.type === 'in' ? 'Money in' : 'Money out');
 }
 
-function EntryRow({ entry, onRemove, todayKey, showDate }) {
+function EntryRow({ entry, onRemove, todayKey, showDate, currency }) {
   const moneyIn = entry.type === 'in';
   return (
     <li className={`ledger-entry ${moneyIn ? 'is-money-in' : 'is-money-out'}`}>
@@ -30,7 +36,7 @@ function EntryRow({ entry, onRemove, todayKey, showDate }) {
       </span>
       <span className="ledger-entry-amount tabular">
         {moneyIn ? '+' : '−'}
-        {formatMoney(entry.amount)}
+        {formatMoney(entry.amount, currency)}
       </span>
       <button
         type="button"
@@ -47,6 +53,8 @@ function EntryRow({ entry, onRemove, todayKey, showDate }) {
 export default function ReceiptPanel({
   todayKey,
   entries,
+  currency,
+  onCurrencyChange,
   onAdd,
   onRemove,
   onClose,
@@ -63,6 +71,9 @@ export default function ReceiptPanel({
 
   useDialogFocus(panelRef, onClose);
 
+  const isRupiah = currency === 'IDR';
+  const symbol = isRupiah ? 'Rp' : '$';
+
   const todayEntries = useMemo(
     () => entries.filter((entry) => entry.date === todayKey),
     [entries, todayKey],
@@ -76,16 +87,29 @@ export default function ReceiptPanel({
   const numericAmount = Number.parseFloat(amount.replace(',', '.'));
   const canAdd = Number.isFinite(numericAmount) && numericAmount > 0;
 
+  const inText = `+${formatMoney(todayTotals.in, currency)}`;
+  const outText = `−${formatMoney(todayTotals.out, currency)}`;
+  const netText = formatNet(todayTotals.net, currency);
+  const statClass = (text) => (text.length > 13 ? 'is-xlong' : text.length > 10 ? 'is-long' : '');
+
   const handleAmountChange = (event) => {
     const next = event.target.value.replace(',', '.');
-    if (/^\d{0,7}(\.\d{0,2})?$/.test(next)) setAmount(next);
+    const pattern = isRupiah ? /^\d{0,9}$/ : /^\d{0,7}(\.\d{0,2})?$/;
+    if (pattern.test(next)) setAmount(next);
+  };
+
+  const handleCurrency = (next) => {
+    if (next === currency) return;
+    onCurrencyChange(next);
+    setAmount('');
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
     if (!canAdd) return;
     const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayKey;
-    const added = onAdd({ type, amount: numericAmount, note, date: cleanDate });
+    const value = isRupiah ? Math.round(numericAmount) : Math.round(numericAmount * 100) / 100;
+    const added = onAdd({ type, amount: value, note, date: cleanDate });
     if (!added) return;
     setAmount('');
     setNote('');
@@ -124,15 +148,32 @@ export default function ReceiptPanel({
               Receipts
             </h2>
           </div>
-          <button
-            type="button"
-            className="icon-button"
-            data-autofocus
-            onClick={onClose}
-            aria-label="Close receipts"
-          >
-            <X size={20} />
-          </button>
+          <div className="sheet-actions">
+            <div className="currency-switch" role="group" aria-label="Currency">
+              {CURRENCIES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`currency-button ${currency === item.id ? 'is-active' : ''}`}
+                  aria-pressed={currency === item.id}
+                  aria-label={item.label}
+                  title={item.label}
+                  onClick={() => handleCurrency(item.id)}
+                >
+                  {item.symbol}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              data-autofocus
+              onClick={onClose}
+              aria-label="Close receipts"
+            >
+              <X size={20} />
+            </button>
+          </div>
         </header>
 
         <div className="tabs" role="tablist" aria-label="Receipt view">
@@ -176,19 +217,21 @@ export default function ReceiptPanel({
             <div className="ledger-summary">
               <div className="ledger-stat">
                 <span className="ledger-stat-label">In</span>
-                <span className="ledger-stat-value is-money-in tabular">
-                  +{formatMoney(todayTotals.in)}
+                <span className={`ledger-stat-value is-money-in tabular ${statClass(inText)}`}>
+                  {inText}
                 </span>
               </div>
               <div className="ledger-stat">
                 <span className="ledger-stat-label">Out</span>
-                <span className="ledger-stat-value is-money-out tabular">
-                  −{formatMoney(todayTotals.out)}
+                <span className={`ledger-stat-value is-money-out tabular ${statClass(outText)}`}>
+                  {outText}
                 </span>
               </div>
               <div className="ledger-stat">
                 <span className="ledger-stat-label">Net</span>
-                <span className="ledger-stat-value tabular">{formatNet(todayTotals.net)}</span>
+                <span className={`ledger-stat-value tabular ${statClass(netText)}`}>
+                  {netText}
+                </span>
               </div>
             </div>
 
@@ -213,15 +256,15 @@ export default function ReceiptPanel({
               </div>
               <div className="ledger-fields">
                 <label className="ledger-amount-field">
-                  <span aria-hidden="true">$</span>
+                  <span aria-hidden="true">{symbol}</span>
                   <input
                     ref={amountRef}
                     type="text"
-                    inputMode="decimal"
+                    inputMode={isRupiah ? 'numeric' : 'decimal'}
                     value={amount}
                     onChange={handleAmountChange}
-                    placeholder="0.00"
-                    aria-label="Amount"
+                    placeholder={isRupiah ? '0' : '0.00'}
+                    aria-label={`Amount in ${isRupiah ? 'Rupiah' : 'US Dollars'}`}
                     autoComplete="off"
                   />
                 </label>
@@ -272,6 +315,7 @@ export default function ReceiptPanel({
                     onRemove={onRemove}
                     todayKey={todayKey}
                     showDate={false}
+                    currency={currency}
                   />
                 ))}
               </ul>
@@ -323,9 +367,15 @@ export default function ReceiptPanel({
                         </span>
                       </div>
                       <div className="ledger-group-totals tabular">
-                        <span className="is-money-in">+{formatMoney(group.totals.in)}</span>
-                        <span className="is-money-out">−{formatMoney(group.totals.out)}</span>
-                        <span className="ledger-group-net">Net {formatNet(group.totals.net)}</span>
+                        <span className="is-money-in">
+                          +{formatMoney(group.totals.in, currency)}
+                        </span>
+                        <span className="is-money-out">
+                          −{formatMoney(group.totals.out, currency)}
+                        </span>
+                        <span className="ledger-group-net">
+                          Net {formatNet(group.totals.net, currency)}
+                        </span>
                       </div>
                     </header>
                     <ul>
@@ -336,6 +386,7 @@ export default function ReceiptPanel({
                           onRemove={onRemove}
                           todayKey={todayKey}
                           showDate={period !== 'day'}
+                          currency={currency}
                         />
                       ))}
                     </ul>

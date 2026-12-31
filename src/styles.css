@@ -930,6 +930,50 @@ button {
 
 /* Receipts ledger */
 
+.sheet-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.currency-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(38, 49, 37, 0.05);
+}
+
+.currency-button {
+  min-width: 38px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.currency-button:hover {
+  color: var(--ink);
+}
+
+.currency-button.is-active {
+  background: var(--ink);
+  color: var(--cream);
+  box-shadow: 0 1px 4px rgba(38, 49, 37, 0.18);
+}
+
 .is-money-in {
   color: #3f6b45;
 }
@@ -965,16 +1009,24 @@ button {
 
 .ledger-stat-value {
   display: block;
-  margin-top: 2px;
+  margin-top: 3px;
   overflow: hidden;
   color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 550;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ledger-stat-value.is-long {
+  font-size: 13.5px;
+}
+
+.ledger-stat-value.is-xlong {
+  font-size: 11.5px;
+  letter-spacing: -0.02em;
 }
 
 .ledger-form {
@@ -1037,7 +1089,7 @@ button {
 
 .ledger-amount-field {
   display: flex;
-  flex: 0 0 102px;
+  flex: 0 0 114px;
   align-items: center;
   gap: 3px;
   height: 48px;
@@ -2051,7 +2103,15 @@ button {
   }
 
   .ledger-stat-value {
-    font-size: 17px;
+    font-size: 14px;
+  }
+
+  .ledger-stat-value.is-long {
+    font-size: 12.5px;
+  }
+
+  .ledger-stat-value.is-xlong {
+    font-size: 10.5px;
   }
 
   .ledger-form {
@@ -2060,7 +2120,12 @@ button {
   }
 
   .ledger-amount-field {
-    flex-basis: 92px;
+    flex-basis: 104px;
+  }
+
+  .currency-button {
+    min-width: 40px;
+    height: 36px;
   }
 
   .ledger-empty {

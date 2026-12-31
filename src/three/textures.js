@@ -462,151 +462,239 @@ function drawArtC(ctx, w, h) {
   ctx.fill();
 }
 
-function drawReceiptPaper(ctx, w, h, spec) {
-  const rnd = mulberry32(spec.seed);
-  const torn = spec.torn !== false;
-  const paperBottom = torn ? h - 32 : h;
-  const note = Boolean(spec.note);
+// ---------------------------------------------------------------------------
+// Height maps (grayscale, no color space). They feed bumpMap slots.
+// ---------------------------------------------------------------------------
 
-  ctx.clearRect(0, 0, w, h);
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(w, 0);
-  ctx.lineTo(w, paperBottom);
-  if (torn) {
-    const teeth = 12;
-    const step = w / teeth;
-    for (let i = teeth; i > 0; i -= 1) {
-      ctx.lineTo((i - 0.5) * step, paperBottom + 18);
-      ctx.lineTo((i - 1) * step, paperBottom);
-    }
-  } else {
-    ctx.lineTo(0, paperBottom);
-  }
-  ctx.closePath();
-  ctx.save();
-  ctx.fillStyle = note ? '#f0e5cd' : '#f6efdf';
-  ctx.fill();
-  ctx.clip();
+function drawPlasterBump(ctx, w, h) {
+  const rnd = mulberry32(601);
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, w, h);
 
-  for (let i = 0; i < 420; i += 1) {
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(118, 92, 58, 0.05)' : 'rgba(255, 255, 255, 0.08)';
-    ctx.fillRect(rnd() * w, rnd() * (paperBottom + 18), 1.5 + rnd() * 2.5, 1.5 + rnd() * 2.5);
-  }
-  const shade = ctx.createLinearGradient(0, 0, w, 0);
-  shade.addColorStop(0, 'rgba(92, 68, 40, 0.13)');
-  shade.addColorStop(0.14, 'rgba(92, 68, 40, 0)');
-  shade.addColorStop(0.86, 'rgba(92, 68, 40, 0)');
-  shade.addColorStop(1, 'rgba(92, 68, 40, 0.16)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, w, paperBottom + 18);
-  ctx.restore();
-
-  ctx.textBaseline = 'alphabetic';
-  const ink = '#3b3227';
-  const soft = 'rgba(59, 50, 39, 0.62)';
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = ink;
-  if (note) {
-    ctx.font = 'italic 600 30px "Fraunces Variable", Georgia, serif';
-    ctx.fillText(spec.title, w / 2, 50);
-  } else {
-    ctx.font = '700 22px "DM Sans Variable", "DM Sans", sans-serif';
-    ctx.save();
-    try {
-      ctx.letterSpacing = '4px';
-    } catch {
-      // Older canvas engines do not support tracking.
-    }
-    ctx.fillText(spec.title, w / 2, 46);
-    ctx.restore();
-    ctx.fillStyle = soft;
-    ctx.font = '600 13px "DM Sans Variable", "DM Sans", sans-serif';
-    ctx.fillText(spec.sub, w / 2, 68);
+  for (let i = 0; i < 26; i += 1) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const r = 40 + rnd() * 90;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, rnd() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)');
+    glow.addColorStop(1, 'rgba(128,128,128,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const dashed = (y) => {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(59, 50, 39, 0.32)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([5, 6]);
+  for (let i = 0; i < 1400; i += 1) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const angle = (rnd() - 0.5) * 0.9;
+    const len = 8 + rnd() * 34;
+    ctx.strokeStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+    ctx.lineWidth = 0.7 + rnd() * 1.8;
     ctx.beginPath();
-    ctx.moveTo(20, y);
-    ctx.lineTo(w - 20, y);
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(
+      x + Math.cos(angle) * len * 0.5 + (rnd() - 0.5) * 8,
+      y + Math.sin(angle) * len * 0.5 + (rnd() - 0.5) * 8,
+      x + Math.cos(angle) * len,
+      y + Math.sin(angle) * len,
+    );
     ctx.stroke();
+  }
+
+  for (let i = 0; i < 5000; i += 1) {
+    const v = 90 + Math.floor(rnd() * 76);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.16)`;
+    ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+}
+
+function drawWoodBump(ctx, w, h) {
+  const rnd = mulberry32(613);
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, w, h);
+
+  for (let line = 0; line < 120; line += 1) {
+    const gx = rnd() * w;
+    const amp = 2 + rnd() * 9;
+    const freq = 0.6 + rnd() * 2.2;
+    const phase = rnd() * Math.PI * 2;
+    ctx.beginPath();
+    for (let y = -8; y <= h + 8; y += 10) {
+      const px = gx + Math.sin((y / h) * Math.PI * 2 * freq + phase) * amp;
+      if (y === -8) ctx.moveTo(px, y);
+      else ctx.lineTo(px, y);
+    }
+    ctx.strokeStyle =
+      rnd() > 0.5
+        ? `rgba(0,0,0,${0.06 + rnd() * 0.14})`
+        : `rgba(255,255,255,${0.05 + rnd() * 0.12})`;
+    ctx.lineWidth = 0.7 + rnd() * 2.1;
+    ctx.stroke();
+  }
+
+  for (let k = 0; k < 5; k += 1) {
+    const cx = w * (0.12 + rnd() * 0.76);
+    const cy = h * (0.08 + rnd() * 0.84);
+    const r = 7 + rnd() * 8;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(0.75, 1.9);
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = 2;
+    for (let ring = 1; ring <= 2; ring += 1) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r + ring * 9, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawFloorBump(ctx, w, h) {
+  const rnd = mulberry32(631);
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, w, h);
+  const cols = 7;
+  const cw = w / cols;
+
+  for (let i = 0; i < cols; i += 1) {
+    const x = i * cw;
+    const shade = 108 + Math.floor(rnd() * 40);
+    ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+    ctx.fillRect(x, 0, cw, h);
+    for (let line = 0; line < 26; line += 1) {
+      const gx = x + 4 + rnd() * (cw - 8);
+      const amp = 2 + rnd() * 6;
+      const freq = 1 + rnd() * 2;
+      const phase = rnd() * Math.PI * 2;
+      ctx.beginPath();
+      for (let y = 0; y <= h; y += 14) {
+        const px = gx + Math.sin((y / h) * Math.PI * 2 * freq + phase) * amp;
+        if (y === 0) ctx.moveTo(px, y);
+        else ctx.lineTo(px, y);
+      }
+      ctx.strokeStyle =
+        rnd() > 0.5
+          ? `rgba(0,0,0,${0.05 + rnd() * 0.11})`
+          : `rgba(255,255,255,${0.04 + rnd() * 0.09})`;
+      ctx.lineWidth = 0.7 + rnd() * 1.6;
+      ctx.stroke();
+    }
+    const joints = 1 + Math.floor(rnd() * 2);
+    for (let j = 0; j < joints; j += 1) {
+      const y = rnd() * h;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(x, y, cw, 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x, y + 4, cw, 2);
+    }
+  }
+
+  for (let i = 0; i <= cols; i += 1) {
+    const x = i * cw;
+    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+    ctx.fillRect(x - 2, 0, 5, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(x + 3, 0, 2, h);
+  }
+}
+
+function drawWeaveBump(ctx, w, h) {
+  const rnd = mulberry32(647);
+  ctx.fillStyle = '#7c7c7c';
+  ctx.fillRect(0, 0, w, h);
+  const step = 6;
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      const over = (Math.floor(x / step) + Math.floor(y / step)) % 2 === 0;
+      ctx.fillStyle = over ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.2)';
+      if (over) ctx.fillRect(x, y, step, step * 0.62);
+      else ctx.fillRect(x, y, step * 0.62, step);
+    }
+  }
+  for (let i = 0; i < 18; i += 1) {
+    const y = rnd() * h;
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+    ctx.fillRect(0, y, w, 2 + rnd() * 5);
+  }
+  for (let i = 0; i < 900; i += 1) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
+    ctx.fillRect(rnd() * w, rnd() * h, 2, 2);
+  }
+}
+
+function drawRug(ctx, w, h) {
+  const rnd = mulberry32(677);
+  ctx.fillStyle = '#a5715a';
+  ctx.fillRect(0, 0, w, h);
+
+  const band = (inset, thickness, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = thickness;
+    ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
+  };
+  band(w * 0.03, w * 0.028, '#5c674c');
+  band(w * 0.052, w * 0.008, '#e3d2b4');
+  band(w * 0.066, w * 0.012, '#8a5a48');
+  band(w * 0.086, w * 0.006, '#e3d2b4');
+
+  // Diamond medallions in the field.
+  const drawDiamond = (cx, cy, size, fill, inner) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = fill;
+    ctx.fillRect(-size, -size, size * 2, size * 2);
+    if (inner) {
+      ctx.fillStyle = inner;
+      ctx.fillRect(-size * 0.48, -size * 0.48, size * 0.96, size * 0.96);
+    }
     ctx.restore();
   };
-  dashed(note ? 76 : 88);
 
-  let y = note ? 116 : 122;
-  const rowHeight = spec.rowHeight ?? 31;
-  ctx.font = '500 17px "DM Sans Variable", "DM Sans", sans-serif';
-  spec.items.forEach(([name, value]) => {
-    if (note) {
-      ctx.strokeStyle = 'rgba(59, 50, 39, 0.5)';
-      ctx.lineWidth = 2;
-      roundRect(ctx, 20, y - 15, 15, 15, 4);
-      ctx.stroke();
-      if (rnd() > 0.45) {
-        ctx.beginPath();
-        ctx.moveTo(23, y - 8);
-        ctx.lineTo(26.5, y - 4);
-        ctx.lineTo(33, y - 12);
-        ctx.stroke();
+  const cols = 3;
+  const rows = 4;
+  const fieldL = w * 0.13;
+  const fieldR = w * 0.87;
+  const fieldT = h * 0.13;
+  const fieldB = h * 0.87;
+  const cellW = (fieldR - fieldL) / cols;
+  const cellH = (fieldB - fieldT) / rows;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const cx = fieldL + cellW * (c + 0.5);
+      const cy = fieldT + cellH * (r + 0.5);
+      const big = Math.min(cellW, cellH) * 0.3;
+      drawDiamond(cx, cy, big, '#e3d2b4', '#5c674c');
+      drawDiamond(cx, cy, big * 0.42, '#c48d68', null);
+      for (let k = 0; k < 4; k += 1) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        drawDiamond(
+          cx + Math.cos(a) * big * 1.5,
+          cy + Math.sin(a) * big * 1.5,
+          big * 0.22,
+          '#8a5a48',
+          '#e3d2b4',
+        );
       }
     }
-    ctx.textAlign = 'left';
-    ctx.fillStyle = ink;
-    ctx.fillText(name, note ? 46 : 20, y);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = soft;
-    ctx.fillText(value, w - 20, y);
-    y += rowHeight;
-  });
-
-  if (!note) {
-    y += 6;
-    dashed(y);
-    y += 32;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = ink;
-    ctx.font = '700 19px "DM Sans Variable", "DM Sans", sans-serif';
-    ctx.fillText('TOTAL', 20, y);
-    ctx.textAlign = 'right';
-    ctx.font = '700 22px "DM Sans Variable", "DM Sans", sans-serif';
-    ctx.fillText(spec.total, w - 20, y);
-    y += 28;
-  } else {
-    y += 2;
-    dashed(y);
-    y += 26;
   }
 
-  ctx.textAlign = 'center';
-  ctx.fillStyle = soft;
-  ctx.font = '600 12px "DM Sans Variable", "DM Sans", sans-serif';
-  ctx.save();
-  try {
-    ctx.letterSpacing = '3px';
-  } catch {
-    // Older canvas engines do not support tracking.
+  // Woven weft lines.
+  for (let y = 0; y < h; y += 4) {
+    ctx.fillStyle = y % 8 === 0 ? 'rgba(40,24,16,0.08)' : 'rgba(255,238,214,0.05)';
+    ctx.fillRect(0, y, w, 1.5);
   }
-  ctx.fillText(spec.footer ?? 'THANK YOU', w / 2, y);
-  ctx.restore();
-
-  if (spec.barcode !== false) {
-    const barBottom = paperBottom - 16;
-    const barTop = Math.max(y + 16, barBottom - 52);
-    const region = 132;
-    let bx = (w - region) / 2;
-    ctx.fillStyle = ink;
-    for (let i = 0; i < 34; i += 1) {
-      const bw = 1.4 + rnd() * 3.6;
-      if (i % 2 === 0) ctx.fillRect(bx, barTop, bw, barBottom - barTop);
-      bx += bw + 1.1;
-      if (bx > (w + region) / 2) break;
-    }
+  for (let x = 0; x < w; x += 6) {
+    ctx.fillStyle = 'rgba(40,24,16,0.035)';
+    ctx.fillRect(x, 0, 1, h);
+  }
+  for (let i = 0; i < 2600; i += 1) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(30,18,10,0.07)' : 'rgba(255,236,208,0.06)';
+    ctx.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 2, 1.5);
   }
 }
 
@@ -614,14 +702,14 @@ export function createTextures(renderer) {
   const all = [];
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-  const make = (w, h, draw) => {
+  const make = (w, h, draw, { srgb = true } = {}) => {
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
     draw(ctx, w, h);
     const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     texture.anisotropy = anisotropy;
@@ -644,73 +732,21 @@ export function createTextures(renderer) {
   const base = {
     floor: make(1024, 1024, drawFloorWood),
     wood: make(512, 512, drawWoodBoard),
-    plaster: make(512, 512, drawPlaster),
-    floral: make(512, 512, drawFloral),
-    linen: make(256, 256, drawLinen),
-    olive: make(256, 256, (ctx, w, h) => drawFabric(ctx, w, h, false)),
-    curtain: make(256, 256, (ctx, w, h) => drawFabric(ctx, w, h, true)),
+    plaster: make(1024, 1024, drawPlaster),
+    floral: make(1024, 1024, drawFloral),
+    linen: make(512, 512, drawLinen),
+    olive: make(512, 512, (ctx, w, h) => drawFabric(ctx, w, h, false)),
+    curtain: make(512, 512, (ctx, w, h) => drawFabric(ctx, w, h, true)),
+    rug: make(1024, 1024, drawRug),
     sky: make(512, 512, drawSky),
     keyboard: make(512, 128, drawKeyboard),
     artA: make(256, 320, drawArtA),
     artB: make(256, 320, drawArtB),
     artC: make(256, 320, drawArtC),
-    receiptA: make(256, 560, (ctx, w, h) =>
-      drawReceiptPaper(ctx, w, h, {
-        seed: 151,
-        title: 'MARKET',
-        sub: 'TODAY · 09:40',
-        items: [
-          ['Bread', '3.20'],
-          ['Coffee', '4.50'],
-          ['Flowers', '8.00'],
-          ['Olive oil', '6.80'],
-          ['Soap', '2.30'],
-        ],
-        total: '24.80',
-      }),
-    ),
-    receiptB: make(256, 400, (ctx, w, h) =>
-      drawReceiptPaper(ctx, w, h, {
-        seed: 163,
-        title: 'CAFE',
-        sub: 'TODAY · 08:15',
-        items: [
-          ['Tea', '2.80'],
-          ['Toast', '4.20'],
-        ],
-        total: '7.00',
-        footer: 'COME AGAIN',
-      }),
-    ),
-    receiptC: make(256, 470, (ctx, w, h) =>
-      drawReceiptPaper(ctx, w, h, {
-        seed: 179,
-        title: 'SUPPLY',
-        sub: 'TODAY · 11:05',
-        items: [
-          ['Paint', '12.40'],
-          ['Tape', '2.10'],
-          ['Lamp', '19.00'],
-        ],
-        total: '33.50',
-      }),
-    ),
-    receiptNote: make(256, 330, (ctx, w, h) =>
-      drawReceiptPaper(ctx, w, h, {
-        seed: 191,
-        title: 'little notes',
-        note: true,
-        torn: false,
-        rowHeight: 34,
-        items: [
-          ['Rent paid', '+240.00'],
-          ['Groceries', '−32.10'],
-          ['Bus pass', '−18.00'],
-        ],
-        footer: 'SAVED FOR LATER',
-        barcode: false,
-      }),
-    ),
+    plasterBump: make(512, 512, drawPlasterBump, { srgb: false }),
+    woodBump: make(512, 512, drawWoodBump, { srgb: false }),
+    floorBump: make(1024, 1024, drawFloorBump, { srgb: false }),
+    weaveBump: make(256, 256, drawWeaveBump, { srgb: false }),
   };
 
   const uses = {
@@ -723,6 +759,15 @@ export function createTextures(renderer) {
     linen: repeat(base.linen, 2.2, 2.2),
     olive: repeat(base.olive, 2.2, 2.0),
     curtain: repeat(base.curtain, 1.3, 1.6),
+    rug: repeat(base.rug, 1, 1),
+    plasterBump: repeat(base.plasterBump, 2.2, 1.7),
+    woodDeskBump: repeat(base.woodBump, 1.9, 2.1),
+    woodShelfBump: repeat(base.woodBump, 1.1, 1.4),
+    floorBump: repeat(base.floorBump, 2.2, 2.2),
+    linenBump: repeat(base.weaveBump, 3.4, 3.4),
+    oliveBump: repeat(base.weaveBump, 2.2, 2.0),
+    curtainBump: repeat(base.weaveBump, 1.8, 2.2),
+    rugBump: repeat(base.weaveBump, 9, 11),
   };
 
   return {

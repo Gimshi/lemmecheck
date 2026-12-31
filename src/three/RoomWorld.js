@@ -55,6 +55,8 @@ export class RoomWorld {
 
     this.tasks = [];
     this.todayKey = dateKey();
+    this.ledger = { entries: [], currency: 'IDR', todayKey: this.todayKey };
+    this.room.setLedger(this.ledger);
 
     this.lampOn = true;
     this.curtainsOpen = true;
@@ -121,6 +123,16 @@ export class RoomWorld {
     this.tasks = Array.isArray(tasks) ? tasks : [];
     if (todayKey) this.todayKey = todayKey;
     this.refreshScreen();
+  }
+
+  setLedger(entries, currency, todayKey) {
+    this.ledger = {
+      entries: Array.isArray(entries) ? entries : [],
+      currency: currency === 'USD' ? 'USD' : 'IDR',
+      todayKey: todayKey || this.todayKey,
+    };
+    this.room.setLedger(this.ledger);
+    this.needsRender = true;
   }
 
   setLamp(on) {
@@ -502,6 +514,7 @@ export class RoomWorld {
       }
     });
     this.room.screen.texture.dispose();
+    this.room.receiptTextures?.forEach((texture) => texture.dispose());
     this.textures.dispose();
     this.renderer.dispose();
   }

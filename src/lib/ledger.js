@@ -1,13 +1,32 @@
 import { dateFromKey, formatHistoryDate, startOfWeekKey } from './date.js';
 
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+export const CURRENCIES = [
+  { id: 'IDR', symbol: 'Rp', label: 'Rupiah' },
+  { id: 'USD', symbol: '$', label: 'US Dollar' },
+];
+export const DEFAULT_CURRENCY = 'IDR';
 
-export function formatMoney(value) {
-  return money.format(Number(value) || 0);
+export function normalizeCurrency(value) {
+  return value === 'USD' ? 'USD' : DEFAULT_CURRENCY;
 }
 
-export function formatNet(value) {
-  return value < 0 ? `−${formatMoney(-value)}` : formatMoney(value);
+const formatters = {
+  IDR: new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }),
+  USD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }),
+};
+
+export function formatMoney(value, currency = DEFAULT_CURRENCY) {
+  const formatter = formatters[normalizeCurrency(currency)];
+  return formatter.format(Number(value) || 0).replace(/\u00a0/g, ' ');
+}
+
+export function formatNet(value, currency = DEFAULT_CURRENCY) {
+  return value < 0 ? `−${formatMoney(-value, currency)}` : formatMoney(value, currency);
 }
 
 export function summarize(entries) {

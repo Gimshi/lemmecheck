@@ -215,6 +215,8 @@ export default function App() {
       <RoomStage
         tasks={todayTasks}
         todayKey={todayKey}
+        ledgerEntries={ledger.entries}
+        currency={ledger.currency}
         lampOn={room.lampOn}
         curtainsOpen={room.curtainsOpen}
         restActive={restActive}
@@ -349,6 +351,8 @@ export default function App() {
         <ReceiptPanel
           todayKey={todayKey}
           entries={ledger.entries}
+          currency={ledger.currency}
+          onCurrencyChange={ledger.setCurrency}
           onAdd={ledger.addEntry}
           onRemove={ledger.removeEntry}
           onClose={closeOverlay}

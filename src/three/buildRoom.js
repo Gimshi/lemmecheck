@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildReceiptSpecs, drawReceiptPaper } from './receiptPapers.js';
+import { applyFabricShader, createSunShafts } from './shaders.js';
 
 function mulberry32(seed) {
   let value = seed >>> 0;
@@ -17,39 +20,140 @@ export function buildRoom(scene, textures) {
   const mobile = window.innerWidth < 900;
 
   const makeMat = (options) => new THREE.MeshStandardMaterial(options);
+  const makeCloth = (options, weave) => {
+    const material = new THREE.MeshPhysicalMaterial({
+      roughness: 0.96,
+      sheen: 0.55,
+      sheenRoughness: 0.9,
+      sheenColor: new THREE.Color(0xf6ead8),
+      ...options,
+    });
+    if (weave) applyFabricShader(material, weave);
+    return material;
+  };
 
   const materials = {
-    wall: makeMat({ map: textures.uses.plaster, color: 0xe2d9cc, roughness: 0.97 }),
+    wall: makeMat({
+      map: textures.uses.plaster,
+      bumpMap: textures.uses.plasterBump,
+      bumpScale: 0.035,
+      color: 0xe2d9cc,
+      roughness: 0.97,
+    }),
     ceiling: makeMat({
       map: textures.uses.plaster,
+      bumpMap: textures.uses.plasterBump,
+      bumpScale: 0.03,
       color: 0xd3c6b4,
       emissive: 0x2a1d13,
       emissiveIntensity: 0.5,
       roughness: 0.98,
     }),
-    floor: makeMat({ map: textures.uses.floor, color: 0xb9aca2, roughness: 0.67 }),
-    wood: makeMat({ map: textures.uses.woodDesk, color: 0xcbb9ab, roughness: 0.7 }),
-    woodShelf: makeMat({ map: textures.uses.woodShelf, color: 0xcab8a9, roughness: 0.76 }),
-    woodFront: makeMat({ map: textures.uses.woodShelf, color: 0xdacbbf, roughness: 0.72 }),
-    woodDark: makeMat({ map: textures.uses.woodShelf, color: 0x7d6c5f, roughness: 0.8 }),
+    floor: makeMat({
+      map: textures.uses.floor,
+      bumpMap: textures.uses.floorBump,
+      bumpScale: 0.04,
+      color: 0xb9aca2,
+      roughness: 0.62,
+    }),
+    wood: makeMat({
+      map: textures.uses.woodDesk,
+      bumpMap: textures.uses.woodDeskBump,
+      bumpScale: 0.028,
+      color: 0xcbb9ab,
+      roughness: 0.66,
+    }),
+    woodShelf: makeMat({
+      map: textures.uses.woodShelf,
+      bumpMap: textures.uses.woodShelfBump,
+      bumpScale: 0.025,
+      color: 0xcab8a9,
+      roughness: 0.74,
+    }),
+    woodFront: makeMat({
+      map: textures.uses.woodShelf,
+      bumpMap: textures.uses.woodShelfBump,
+      bumpScale: 0.022,
+      color: 0xdacbbf,
+      roughness: 0.7,
+    }),
+    woodDark: makeMat({
+      map: textures.uses.woodShelf,
+      bumpMap: textures.uses.woodShelfBump,
+      bumpScale: 0.025,
+      color: 0x7d6c5f,
+      roughness: 0.78,
+    }),
     trim: makeMat({ color: 0x3e2b1d, roughness: 0.78 }),
     frame: makeMat({ color: 0x46352a, roughness: 0.66 }),
-    mattress: makeMat({ map: textures.uses.linen, color: 0xfffaf0, roughness: 0.96 }),
-    duvet: makeMat({ map: textures.uses.floralDuvet, roughness: 0.95 }),
-    pillow: makeMat({ map: textures.uses.floralPillow, roughness: 0.95 }),
-    olive: makeMat({ map: textures.uses.olive, roughness: 0.97 }),
-    curtain: makeMat({
-      map: textures.uses.curtain,
+    mattress: makeCloth(
+      {
+        map: textures.uses.linen,
+        bumpMap: textures.uses.linenBump,
+        bumpScale: 0.025,
+        color: 0xfffaf0,
+        sheenColor: new THREE.Color(0xfdf4e4),
+      },
+      { scale: 38, strength: 0.12, seed: 1 },
+    ),
+    duvet: makeCloth(
+      {
+        map: textures.uses.floralDuvet,
+        bumpMap: textures.uses.linenBump,
+        bumpScale: 0.02,
+        sheenColor: new THREE.Color(0xf3e2cf),
+      },
+      { scale: 34, strength: 0.1, seed: 2 },
+    ),
+    pillow: makeCloth(
+      {
+        map: textures.uses.floralPillow,
+        bumpMap: textures.uses.linenBump,
+        bumpScale: 0.02,
+        sheenColor: new THREE.Color(0xf6e8d6),
+      },
+      { scale: 36, strength: 0.1, seed: 3 },
+    ),
+    olive: makeCloth(
+      {
+        map: textures.uses.olive,
+        bumpMap: textures.uses.oliveBump,
+        bumpScale: 0.032,
+        sheenColor: new THREE.Color(0xb4c09a),
+      },
+      { scale: 46, strength: 0.16, seed: 4 },
+    ),
+    curtain: makeCloth(
+      {
+        map: textures.uses.curtain,
+        bumpMap: textures.uses.curtainBump,
+        bumpScale: 0.03,
+        sheenColor: new THREE.Color(0xd9d0ae),
+        side: THREE.DoubleSide,
+      },
+      { scale: 44, strength: 0.16, seed: 5 },
+    ),
+    rug: makeMat({
+      map: textures.uses.rug,
+      bumpMap: textures.uses.rugBump,
+      bumpScale: 0.035,
       roughness: 0.98,
-      side: THREE.DoubleSide,
     }),
     cream: makeMat({ color: 0xe8e0d1, roughness: 0.55 }),
-    ceramic: makeMat({ color: 0xeee7da, roughness: 0.3 }),
+    ceramic: new THREE.MeshPhysicalMaterial({
+      color: 0xeee7da,
+      roughness: 0.32,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.28,
+    }),
     terracotta: makeMat({ color: 0xad6c4f, roughness: 0.82 }),
     dark: makeMat({ color: 0x20231f, roughness: 0.72 }),
     speakerBody: makeMat({ color: 0x1d211e, roughness: 0.62 }),
     speakerCone: makeMat({ color: 0x333832, roughness: 0.46, metalness: 0.2 }),
-    chairFabric: makeMat({ color: 0x232b25, roughness: 0.95 }),
+    chairFabric: makeCloth(
+      { color: 0x232b25, sheenColor: new THREE.Color(0x8f9c88), sheen: 0.4 },
+      { scale: 52, strength: 0.2, seed: 6 },
+    ),
     aluminum: makeMat({ color: 0xd4d0c7, roughness: 0.34, metalness: 0.35 }),
     monitor: makeMat({ color: 0xdad7d0, roughness: 0.3, metalness: 0.22 }),
     metalDark: makeMat({ color: 0x2b2d2a, roughness: 0.42, metalness: 0.46 }),
@@ -120,8 +224,97 @@ export function buildRoom(scene, textures) {
 
   function addRounded(parent, w, h, d, radius, material, x, y, z, options = {}) {
     const safeRadius = Math.max(0.002, Math.min(radius, Math.min(w, h, d) / 2 - 0.002));
-    const geometry = new RoundedBoxGeometry(w, h, d, options.segments ?? 3, safeRadius);
+    const geometry = new RoundedBoxGeometry(w, h, d, options.segments ?? (mobile ? 3 : 4), safeRadius);
     const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    if (options.rotation) mesh.rotation.set(...options.rotation);
+    return finish(mesh, parent, options);
+  }
+
+  // A rounded slab with a welded, smoothed surface and gentle cloth-like folds.
+  function addSoftSlab(parent, w, h, d, radius, material, x, y, z, options = {}) {
+    const safeRadius = Math.max(0.002, Math.min(radius, Math.min(w, h, d) / 2 - 0.002));
+    const geometry = new RoundedBoxGeometry(
+      w,
+      h,
+      d,
+      options.segments ?? 6,
+      safeRadius,
+    );
+    const welded = mergeVertices(geometry, 1e-4);
+    geometry.dispose();
+    const position = welded.attributes.position;
+    const amount = options.amount ?? 0.02;
+    const scale = options.scale ?? 6.5;
+    const topOnly = options.topOnly ?? 0.3;
+    const rnd = mulberry32(options.seed ?? 1);
+    const phaseA = rnd() * Math.PI * 2;
+    const phaseB = rnd() * Math.PI * 2;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < position.count; i += 1) {
+      const py = position.getY(i);
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+    const span = maxY - minY || 1;
+    for (let i = 0; i < position.count; i += 1) {
+      const px = position.getX(i);
+      const py = position.getY(i);
+      const pz = position.getZ(i);
+      const up = (py - minY) / span;
+      const weight = topOnly + (1 - topOnly) * up;
+      const fold =
+        Math.sin(px * scale * 2.2 + phaseA) * Math.cos(pz * scale * 1.7 + phaseB) * 0.65 +
+        Math.sin(px * scale * 4.1 + pz * scale * 2.6 + phaseB) * 0.35;
+      position.setY(i, py + fold * amount * weight);
+      // Let the soft sides bulge outward a little under the folds.
+      const bulge = 1 + amount * 0.35 * weight * (0.5 + 0.5 * Math.sin(pz * scale * 1.9 + phaseA));
+      position.setX(i, px * bulge);
+      position.setZ(i, pz * bulge);
+    }
+    position.needsUpdate = true;
+    welded.computeVertexNormals();
+    welded.computeBoundingSphere();
+    const mesh = new THREE.Mesh(welded, material);
+    mesh.position.set(x, y, z);
+    if (options.rotation) mesh.rotation.set(...options.rotation);
+    return finish(mesh, parent, options);
+  }
+
+  // A puffed, welded pillow with pinched corners and a soft dome.
+  function addPillow(parent, w, h, d, material, x, y, z, options = {}) {
+    const geometry = new RoundedBoxGeometry(
+      w,
+      h,
+      d,
+      options.segments ?? (mobile ? 6 : 9),
+      Math.min(h * 0.5, Math.min(w, d) * 0.25),
+    );
+    const welded = mergeVertices(geometry, 1e-4);
+    geometry.dispose();
+    const position = welded.attributes.position;
+    const rnd = mulberry32(options.seed ?? 5);
+    const phase = rnd() * Math.PI * 2;
+    const halfW = w / 2;
+    const halfD = d / 2;
+    for (let i = 0; i < position.count; i += 1) {
+      const px = position.getX(i);
+      const py = position.getY(i);
+      const pz = position.getZ(i);
+      const nx = Math.max(-1, Math.min(1, px / halfW));
+      const nz = Math.max(-1, Math.min(1, pz / halfD));
+      const dome = (1 - nx * nx * 0.82) * (1 - nz * nz * 0.82);
+      const sign = py >= 0 ? 1 : -1;
+      const crease = Math.sin(px * 21 + phase) * 0.006 + Math.sin(pz * 15 + phase * 1.7) * 0.005;
+      position.setY(i, py + sign * dome * h * 0.26 + crease * (0.4 + 0.6 * dome) * sign);
+      position.setX(i, px * (1 - 0.05 * (1 - dome)));
+      position.setZ(i, pz * (1 - 0.05 * (1 - dome)));
+    }
+    position.needsUpdate = true;
+    welded.computeVertexNormals();
+    welded.computeBoundingSphere();
+    const mesh = new THREE.Mesh(welded, material);
     mesh.position.set(x, y, z);
     if (options.rotation) mesh.rotation.set(...options.rotation);
     return finish(mesh, parent, options);
@@ -353,26 +546,26 @@ export function buildRoom(scene, textures) {
   foliage.add(leaves);
 
   // Curtain rod, rings, and curtains
-  addCylinder(scene, 0.022, 0.022, windowWidth + 0.72, 16, materials.bronze, 3.04, 2.67, windowMidZ, {
+  addCylinder(scene, 0.022, 0.022, windowWidth + 0.72, 24, materials.bronze, 3.04, 2.67, windowMidZ, {
     rotation: [Math.PI / 2, 0, 0],
     cast: false,
   });
-  addSphere(scene, 0.05, 14, materials.bronze, 3.04, 2.67, windowMidZ - windowWidth / 2 - 0.36, {
+  addSphere(scene, 0.05, 22, materials.bronze, 3.04, 2.67, windowMidZ - windowWidth / 2 - 0.36, {
     cast: false,
   });
-  addSphere(scene, 0.05, 14, materials.bronze, 3.04, 2.67, windowMidZ + windowWidth / 2 + 0.36, {
+  addSphere(scene, 0.05, 22, materials.bronze, 3.04, 2.67, windowMidZ + windowWidth / 2 + 0.36, {
     cast: false,
   });
   for (let i = 0; i < 10; i += 1) {
     const z = windowMidZ - windowWidth / 2 - 0.08 + (i * (windowWidth + 0.16)) / 9;
-    addTorus(scene, 0.036, 0.007, 6, 14, materials.bronze, 3.04, 2.665, z, {
+    addTorus(scene, 0.036, 0.007, 10, 22, materials.bronze, 3.04, 2.665, z, {
       cast: false,
       pick: false,
     });
   }
 
   function makeCurtainGeometry(width, height) {
-    const geometry = new THREE.PlaneGeometry(width, height, 40, 10);
+    const geometry = new THREE.PlaneGeometry(width, height, mobile ? 40 : 64, mobile ? 10 : 18);
     const position = geometry.attributes.position;
     for (let i = 0; i < position.count; i += 1) {
       const x = position.getX(i);
@@ -427,30 +620,96 @@ export function buildRoom(scene, textures) {
   scene.add(bed);
   setAction(bed, 'bed');
 
+  const bedDetail = mobile ? 4 : 7;
   for (const x of [-0.7, 0.7]) {
     for (const z of [-1.06, 1.06]) {
-      addBox(bed, 0.09, 0.08, 0.09, materials.woodDark, x, 0.04, z);
+      addRounded(bed, 0.1, 0.085, 0.1, 0.028, materials.woodDark, x, 0.043, z, { segments: 4 });
     }
   }
-  addRounded(bed, 1.63, 0.3, 2.43, 0.045, materials.wood, 0, 0.19, 0);
-  addRounded(bed, 1.68, 0.82, 0.09, 0.035, materials.wood, 0, 0.45, -1.26);
-  addRounded(bed, 1.54, 0.24, 2.32, 0.085, materials.mattress, 0, 0.45, 0);
+  addRounded(bed, 1.63, 0.3, 2.43, 0.06, materials.wood, 0, 0.19, 0, { segments: bedDetail });
+  addRounded(bed, 1.68, 0.82, 0.1, 0.05, materials.wood, 0, 0.45, -1.26, { segments: bedDetail });
+  // A rounded top rail on the headboard.
+  addCylinder(bed, 0.052, 0.052, 1.68, 28, materials.wood, 0, 0.862, -1.26, {
+    rotation: [0, 0, Math.PI / 2],
+  });
 
-  // Floral duvet with drops at the foot and room-facing side.
-  addRounded(bed, 1.62, 0.17, 1.28, 0.075, materials.duvet, 0, 0.622, 0.59);
-  addRounded(bed, 1.6, 0.34, 0.065, 0.026, materials.duvet, 0, 0.5, 1.225);
-  addRounded(bed, 0.062, 0.36, 1.26, 0.026, materials.duvet, 0.823, 0.47, 0.59);
+  // Soft mattress with a gently padded surface.
+  addSoftSlab(bed, 1.54, 0.26, 2.32, 0.11, materials.mattress, 0, 0.455, 0, {
+    segments: bedDetail,
+    amount: 0.011,
+    scale: 3.4,
+    seed: 3,
+    topOnly: 0.3,
+  });
 
-  // Olive blanket layered over the head half.
-  addRounded(bed, 1.64, 0.13, 1.14, 0.06, materials.olive, 0, 0.692, -0.415);
-  addRounded(bed, 1.66, 0.1, 0.14, 0.045, materials.olive, 0, 0.71, 0.13);
-  addRounded(bed, 0.062, 0.42, 1.12, 0.026, materials.olive, 0.832, 0.49, -0.415);
+  // Floral duvet: a puffed top with folded drops at the foot and room-facing side.
+  addSoftSlab(bed, 1.64, 0.19, 1.32, 0.09, materials.duvet, 0, 0.632, 0.585, {
+    segments: bedDetail,
+    amount: 0.032,
+    scale: 4.6,
+    seed: 11,
+    topOnly: 0.2,
+  });
+  addSoftSlab(bed, 1.63, 0.37, 0.085, 0.04, materials.duvet, 0, 0.5, 1.238, {
+    segments: mobile ? 4 : 6,
+    amount: 0.022,
+    scale: 4.2,
+    seed: 12,
+    topOnly: 0.1,
+  });
+  addSoftSlab(bed, 0.082, 0.4, 1.3, 0.04, materials.duvet, 0.828, 0.48, 0.585, {
+    segments: mobile ? 4 : 6,
+    amount: 0.018,
+    scale: 4.4,
+    seed: 13,
+    topOnly: 0.1,
+  });
 
-  // Pillow
-  const pillow = addRounded(bed, 0.94, 0.16, 0.5, 0.075, materials.pillow, 0.02, 0.825, -0.72, {
+  // Olive blanket layered over the head half, with a rolled fold edge.
+  addSoftSlab(bed, 1.66, 0.16, 1.16, 0.075, materials.olive, 0, 0.7, -0.405, {
+    segments: bedDetail,
+    amount: 0.028,
+    scale: 4.8,
+    seed: 21,
+    topOnly: 0.2,
+  });
+  addCylinder(bed, 0.062, 0.062, 1.62, mobile ? 18 : 32, materials.olive, 0, 0.69, 0.17, {
+    rotation: [0, 0, Math.PI / 2],
+  });
+  addSoftSlab(bed, 0.086, 0.44, 1.14, 0.04, materials.olive, 0.838, 0.49, -0.405, {
+    segments: mobile ? 4 : 6,
+    amount: 0.018,
+    scale: 4.4,
+    seed: 22,
+    topOnly: 0.1,
+  });
+  // A second fold hanging at the foot-facing edge of the blanket.
+  addSoftSlab(bed, 1.64, 0.28, 0.075, 0.036, materials.olive, 0, 0.57, 0.2, {
+    segments: mobile ? 4 : 6,
+    amount: 0.014,
+    scale: 4.6,
+    seed: 23,
+    topOnly: 0.1,
+  });
+
+  // Puffed pillow and a small linen cushion leaning on the headboard.
+  const pillow = addPillow(bed, 0.96, 0.17, 0.54, materials.pillow, 0.02, 0.83, -0.74, {
     rotation: [-0.13, 0.03, 0.02],
+    seed: 5,
   });
   pillow.name = 'pillow';
+  addPillow(bed, 0.54, 0.11, 0.36, materials.mattress, -0.42, 0.875, -0.93, {
+    rotation: [-0.62, 0.16, 0.04],
+    seed: 9,
+    segments: mobile ? 5 : 7,
+  });
+
+  // A soft woven rug beside the bed.
+  addRounded(scene, 1.46, 0.022, 1.92, 0.01, materials.rug, -0.48, 0.012, 0.62, {
+    segments: 3,
+    cast: false,
+    receive: true,
+  });
 
   // ---------------------------------------------------------------------------
   // Desk and storage
@@ -461,14 +720,14 @@ export function buildRoom(scene, textures) {
   scene.add(desk);
   const deskTop = 0.9175;
 
-  addRounded(desk, 1.28, 0.075, 5.4, 0.035, materials.wood, 2.4, 0.88, 0.05);
-  addRounded(desk, 1.61, 0.075, 1.02, 0.035, materials.wood, 0.955, 0.88, -2.2);
+  addRounded(desk, 1.28, 0.075, 5.4, 0.035, materials.wood, 2.4, 0.88, 0.05, { segments: 6 });
+  addRounded(desk, 1.61, 0.075, 1.02, 0.035, materials.wood, 0.955, 0.88, -2.2, { segments: 6 });
 
   // Drawer cabinet under the window end of the desk.
-  addRounded(desk, 1.1, 0.76, 1.1, 0.02, materials.woodShelf, 2.47, 0.465, -2.05);
+  addRounded(desk, 1.1, 0.76, 1.1, 0.02, materials.woodShelf, 2.47, 0.465, -2.05, { segments: 4 });
   [0.23, 0.46, 0.69].forEach((y) => {
-    addBox(desk, 0.026, 0.19, 0.84, materials.woodFront, 1.905, y, -2.05);
-    addSphere(desk, 0.019, 10, materials.brass, 1.885, y, -1.84);
+    addRounded(desk, 0.026, 0.19, 0.84, 0.012, materials.woodFront, 1.905, y, -2.05, { segments: 3 });
+    addSphere(desk, 0.021, 18, materials.brass, 1.885, y, -1.84);
   });
 
   // Desk support near the chair.
@@ -709,27 +968,44 @@ export function buildRoom(scene, textures) {
   chair.rotation.y = 2.16;
   scene.add(chair);
 
-  addCylinder(chair, 0.036, 0.046, 0.3, 16, materials.metalDark, 0, 0.26, 0);
+  addCylinder(chair, 0.036, 0.046, 0.3, 24, materials.metalDark, 0, 0.26, 0);
   for (let i = 0; i < 5; i += 1) {
     const angle = 0.3 + (i * Math.PI * 2) / 5;
     const cx = Math.cos(angle) * 0.17;
     const cz = Math.sin(angle) * 0.17;
-    addBox(chair, 0.34, 0.034, 0.042, materials.metalDark, cx, 0.075, cz, {
+    addRounded(chair, 0.34, 0.034, 0.042, 0.016, materials.metalDark, cx, 0.075, cz, {
       rotation: [0, -angle, 0],
+      segments: 3,
     });
-    addSphere(chair, 0.036, 10, materials.dark, Math.cos(angle) * 0.33, 0.036, Math.sin(angle) * 0.33);
+    addSphere(chair, 0.036, 16, materials.dark, Math.cos(angle) * 0.33, 0.036, Math.sin(angle) * 0.33);
   }
-  addRounded(chair, 0.54, 0.05, 0.52, 0.04, materials.metalDark, 0, 0.425, 0.0);
-  addRounded(chair, 0.53, 0.105, 0.5, 0.05, materials.chairFabric, 0, 0.495, 0.02);
-  addRounded(chair, 0.5, 0.64, 0.08, 0.038, materials.chairFabric, 0, 0.86, -0.26, {
+  addRounded(chair, 0.54, 0.05, 0.52, 0.04, materials.metalDark, 0, 0.425, 0.0, { segments: 5 });
+  addSoftSlab(chair, 0.53, 0.115, 0.5, 0.055, materials.chairFabric, 0, 0.495, 0.02, {
+    segments: mobile ? 4 : 6,
+    amount: 0.011,
+    scale: 6.4,
+    seed: 31,
+    topOnly: 0.5,
+  });
+  addSoftSlab(chair, 0.5, 0.66, 0.095, 0.045, materials.chairFabric, 0, 0.86, -0.26, {
     rotation: [-0.14, 0, 0],
+    segments: mobile ? 4 : 6,
+    amount: 0.012,
+    scale: 6.2,
+    seed: 32,
+    topOnly: 0.5,
   });
   addRounded(chair, 0.075, 0.33, 0.045, 0.02, materials.metalDark, 0, 0.74, -0.315, {
     rotation: [-0.14, 0, 0],
+    segments: 4,
   });
   for (const side of [-1, 1]) {
-    addBox(chair, 0.04, 0.23, 0.05, materials.metalDark, side * 0.305, 0.62, -0.03);
-    addRounded(chair, 0.062, 0.042, 0.34, 0.022, materials.chairFabric, side * 0.305, 0.75, -0.05);
+    addRounded(chair, 0.04, 0.23, 0.05, 0.018, materials.metalDark, side * 0.305, 0.62, -0.03, {
+      segments: 3,
+    });
+    addRounded(chair, 0.062, 0.042, 0.34, 0.022, materials.chairFabric, side * 0.305, 0.75, -0.05, {
+      segments: 4,
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -746,9 +1022,13 @@ export function buildRoom(scene, textures) {
   scene.add(monitorGroup);
   setAction(monitorGroup, 'monitor');
 
-  addRounded(monitorGroup, 0.34, 0.03, 0.24, 0.012, materials.aluminum, 0, deskTop - 1.39 + 0.015, -0.01);
-  addRounded(monitorGroup, 0.085, 0.2, 0.052, 0.018, materials.aluminum, 0, -0.365, -0.035);
-  addRounded(monitorGroup, 0.96, 0.62, 0.05, 0.035, materials.monitor, 0, 0, 0);
+  addRounded(monitorGroup, 0.34, 0.03, 0.24, 0.012, materials.aluminum, 0, deskTop - 1.39 + 0.015, -0.01, {
+    segments: 5,
+  });
+  addRounded(monitorGroup, 0.085, 0.2, 0.052, 0.018, materials.aluminum, 0, -0.365, -0.035, {
+    segments: 5,
+  });
+  addRounded(monitorGroup, 0.96, 0.62, 0.055, 0.035, materials.monitor, 0, 0, 0, { segments: 7 });
   addCylinder(monitorGroup, 0.012, 0.012, 0.004, 16, materials.woodDark, 0, -0.267, 0.027, {
     rotation: [Math.PI / 2, 0, 0],
     cast: false,
@@ -806,16 +1086,17 @@ export function buildRoom(scene, textures) {
     group.position.set(x, deskTop, z);
     group.rotation.y = -0.92;
     scene.add(group);
-    addRounded(group, 0.21, 0.33, 0.23, 0.025, materials.speakerBody, 0, 0.165, 0);
+    addRounded(group, 0.21, 0.33, 0.23, 0.03, materials.speakerBody, 0, 0.165, 0, { segments: 6 });
     addRounded(group, 0.18, 0.29, 0.014, 0.012, makeMat({ color: 0x272c27, roughness: 0.8 }), 0, 0.165, 0.117, {
       cast: false,
+      segments: 4,
     });
-    addCylinder(group, 0.07, 0.07, 0.018, 24, materials.speakerCone, 0, 0.115, 0.128, {
+    addCylinder(group, 0.07, 0.07, 0.018, 36, materials.speakerCone, 0, 0.115, 0.128, {
       rotation: [Math.PI / 2, 0, 0],
       cast: false,
     });
-    addTorus(group, 0.072, 0.01, 8, 24, materials.metalDark, 0, 0.115, 0.139, { cast: false });
-    addSphere(group, 0.032, 14, materials.speakerCone, 0, 0.255, 0.132, { cast: false });
+    addTorus(group, 0.072, 0.01, 12, 36, materials.metalDark, 0, 0.115, 0.139, { cast: false });
+    addSphere(group, 0.032, 22, materials.speakerCone, 0, 0.255, 0.132, { cast: false });
   }
 
   addSpeaker(
@@ -836,15 +1117,15 @@ export function buildRoom(scene, textures) {
   lamp.position.set(1.56, deskTop, -1.86);
   scene.add(lamp);
   setAction(lamp, 'lamp');
-  addCylinder(lamp, 0.105, 0.115, 0.028, 28, materials.brass, 0, 0.014, 0);
-  addCylinder(lamp, 0.012, 0.015, 0.33, 14, materials.brass, 0, 0.165, 0);
-  addSphere(lamp, 0.024, 12, materials.brass, 0, 0.335, 0);
-  addCylinder(lamp, 0.075, 0.2, 0.22, 32, materials.lampShade, 0, 0.38, 0, {
+  addCylinder(lamp, 0.105, 0.115, 0.028, 40, materials.brass, 0, 0.014, 0);
+  addCylinder(lamp, 0.012, 0.015, 0.33, 20, materials.brass, 0, 0.165, 0);
+  addSphere(lamp, 0.024, 20, materials.brass, 0, 0.335, 0);
+  addCylinder(lamp, 0.075, 0.2, 0.22, mobile ? 32 : 56, materials.lampShade, 0, 0.38, 0, {
     openEnded: true,
     cast: false,
   });
-  addSphere(lamp, 0.045, 16, materials.lampBulb, 0, 0.345, 0, { cast: false });
-  addCylinder(lamp, 0.07, 0.07, 0.012, 24, materials.brass, 0, 0.49, 0, { cast: false });
+  addSphere(lamp, 0.045, 24, materials.lampBulb, 0, 0.345, 0, { cast: false });
+  addCylinder(lamp, 0.07, 0.07, 0.012, 32, materials.brass, 0, 0.49, 0, { cast: false });
   addHit(lamp, 'lamp', 0.52, 0.56, 0.52, 0, 0.32, 0);
 
   const lampLight = new THREE.PointLight(0xffb066, 12, 6.5, 1.6);
@@ -858,10 +1139,10 @@ export function buildRoom(scene, textures) {
 
   const mugX = 2.18;
   const mugZ = 0.98;
-  addCylinder(scene, 0.105, 0.1, 0.012, 28, materials.ceramic, mugX, deskTop + 0.006, mugZ);
-  addCylinder(scene, 0.06, 0.052, 0.105, 28, materials.ceramic, mugX, deskTop + 0.0645, mugZ);
-  addCylinder(scene, 0.052, 0.052, 0.008, 28, materials.coffee, mugX, deskTop + 0.11, mugZ, { cast: false });
-  addTorus(scene, 0.035, 0.011, 10, 22, materials.ceramic, mugX + 0.064, deskTop + 0.068, mugZ, {
+  addCylinder(scene, 0.105, 0.1, 0.012, 40, materials.ceramic, mugX, deskTop + 0.006, mugZ);
+  addCylinder(scene, 0.06, 0.052, 0.105, 40, materials.ceramic, mugX, deskTop + 0.0645, mugZ);
+  addCylinder(scene, 0.052, 0.052, 0.008, 40, materials.coffee, mugX, deskTop + 0.11, mugZ, { cast: false });
+  addTorus(scene, 0.035, 0.012, 16, 36, materials.ceramic, mugX + 0.064, deskTop + 0.068, mugZ, {
     rotation: [0, -0.35, 0],
   });
 
@@ -890,7 +1171,7 @@ export function buildRoom(scene, textures) {
   const vaseX = 0.95;
   const vaseZ = -2.18;
   const vaseBaseY = deskTop;
-  addCylinder(scene, 0.085, 0.07, 0.26, 24, materials.glass, vaseX, vaseBaseY + 0.13, vaseZ, {
+  addCylinder(scene, 0.085, 0.07, 0.26, 40, materials.glass, vaseX, vaseBaseY + 0.13, vaseZ, {
     cast: false,
     receive: false,
   });
@@ -956,16 +1237,28 @@ export function buildRoom(scene, textures) {
   // Receipts pinned to the walls
   // ---------------------------------------------------------------------------
 
-  const receiptMaterials = {
-    receiptA: makeMat({ map: textures.receiptA, roughness: 0.93, transparent: true, alphaTest: 0.35 }),
-    receiptB: makeMat({ map: textures.receiptB, roughness: 0.93, transparent: true, alphaTest: 0.35 }),
-    receiptC: makeMat({ map: textures.receiptC, roughness: 0.93, transparent: true, alphaTest: 0.35 }),
-    receiptNote: makeMat({ map: textures.receiptNote, roughness: 0.93, transparent: true, alphaTest: 0.35 }),
-  };
   const tapeMat = makeMat({ color: 0xe7dcc3, roughness: 0.84 });
   const receipts = [];
+  const receiptSlots = [];
 
-  function addWallReceipt({ wall, u, y, w, h, tilt, texture, seed = 0 }) {
+  function makeReceiptMaterial(canvasWidth, canvasHeight) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    const material = makeMat({
+      map: texture,
+      roughness: 0.93,
+      transparent: true,
+      alphaTest: 0.35,
+    });
+    receiptSlots.push({ canvas, texture });
+    return material;
+  }
+
+  function addWallReceipt({ wall, u, y, w, h, tilt, canvasHeight, seed = 0 }) {
     const anchor = new THREE.Group();
     if (wall === 'left') {
       anchor.position.set(-3.194, y, u);
@@ -979,7 +1272,8 @@ export function buildRoom(scene, textures) {
     paperGroup.rotation.z = tilt;
     anchor.add(paperGroup);
 
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, h), receiptMaterials[texture]);
+    const material = makeReceiptMaterial(256, canvasHeight);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
     finish(sheet, paperGroup, { cast: false, receive: true, pick: false });
 
     const tapeW = Math.min(0.078, w * 0.32);
@@ -1002,16 +1296,34 @@ export function buildRoom(scene, textures) {
   }
 
   // Back wall, above the desk return.
-  addWallReceipt({ wall: 'back', u: 0.1, y: 2.2, w: 0.24, h: 0.525, tilt: -0.045, texture: 'receiptA', seed: 1 });
-  addWallReceipt({ wall: 'back', u: 0.46, y: 2.335, w: 0.28, h: 0.36, tilt: 0.05, texture: 'receiptNote', seed: 2 });
-  addWallReceipt({ wall: 'back', u: 0.8, y: 2.16, w: 0.24, h: 0.44, tilt: -0.03, texture: 'receiptC', seed: 3 });
-  addWallReceipt({ wall: 'back', u: 0.42, y: 1.92, w: 0.25, h: 0.39, tilt: 0.035, texture: 'receiptB', seed: 4 });
-  addWallReceipt({ wall: 'back', u: 1.2, y: 2.3, w: 0.21, h: 0.46, tilt: 0.06, texture: 'receiptA', seed: 5 });
+  addWallReceipt({ wall: 'back', u: 0.1, y: 2.2, w: 0.24, h: 0.525, tilt: -0.045, canvasHeight: 560, seed: 1 });
+  addWallReceipt({ wall: 'back', u: 0.46, y: 2.335, w: 0.28, h: 0.36, tilt: 0.05, canvasHeight: 330, seed: 2 });
+  addWallReceipt({ wall: 'back', u: 0.8, y: 2.16, w: 0.24, h: 0.44, tilt: -0.03, canvasHeight: 470, seed: 3 });
+  addWallReceipt({ wall: 'back', u: 0.42, y: 1.92, w: 0.25, h: 0.39, tilt: 0.035, canvasHeight: 400, seed: 4 });
+  addWallReceipt({ wall: 'back', u: 1.2, y: 2.3, w: 0.21, h: 0.46, tilt: 0.06, canvasHeight: 560, seed: 5 });
   // Back wall, near the window corner.
-  addWallReceipt({ wall: 'back', u: 2.12, y: 2.38, w: 0.27, h: 0.35, tilt: -0.055, texture: 'receiptNote', seed: 6 });
+  addWallReceipt({ wall: 'back', u: 2.12, y: 2.38, w: 0.27, h: 0.35, tilt: -0.055, canvasHeight: 330, seed: 6 });
   // Left wall, above the foot of the bed.
-  addWallReceipt({ wall: 'left', u: 1.42, y: 1.97, w: 0.24, h: 0.375, tilt: 0.04, texture: 'receiptB', seed: 7 });
-  addWallReceipt({ wall: 'left', u: 1.68, y: 2.24, w: 0.24, h: 0.31, tilt: -0.05, texture: 'receiptNote', seed: 8 });
+  addWallReceipt({ wall: 'left', u: 1.42, y: 1.97, w: 0.24, h: 0.375, tilt: 0.04, canvasHeight: 400, seed: 7 });
+  addWallReceipt({ wall: 'left', u: 1.68, y: 2.24, w: 0.24, h: 0.31, tilt: -0.05, canvasHeight: 330, seed: 8 });
+
+  // Redraw every pinned receipt from the live ledger.
+  function setLedger({ entries = [], currency = 'IDR', todayKey }) {
+    const specs = buildReceiptSpecs({ entries, currency, todayKey });
+    receiptSlots.forEach((slot, index) => {
+      const ctx = slot.canvas.getContext('2d');
+      drawReceiptPaper(ctx, slot.canvas.width, slot.canvas.height, {
+        seed: 151 + index * 17,
+        ...(specs[index] ?? {
+          title: 'LEMMECHECK',
+          items: [['No entries yet', '']],
+          total: null,
+          barcode: false,
+        }),
+      });
+      slot.texture.needsUpdate = true;
+    });
+  }
 
   // ---------------------------------------------------------------------------
   // Dust motes in the window light
@@ -1085,6 +1397,10 @@ export function buildRoom(scene, textures) {
   scene.add(bedSpot);
   scene.add(bedSpot.target);
 
+  // Sun beams streaming in from the window.
+  const shafts = createSunShafts({ mobile });
+  scene.add(shafts.group);
+
   const baseLights = {
     hemi: hemi.intensity,
     ambient: ambient.intensity,
@@ -1116,6 +1432,7 @@ export function buildRoom(scene, textures) {
     bedSpot.intensity = baseLights.bedSpot * (1 - dim * 0.35) * (0.22 + 0.78 * open);
     bedGlow.intensity = baseLights.bedGlow * (1 - dim * 0.35) * (0.82 + 0.18 * open);
     monitorLight.intensity = (0.35 + monitorGlow * 2.1) * (1 - dim * 0.35);
+    shafts.update({ time, open, dim });
 
     const scale = 0.24 + 0.76 * (1 - open);
     curtains.forEach(({ group, mesh, phase }, index) => {
@@ -1172,6 +1489,8 @@ export function buildRoom(scene, textures) {
       canvas: screenCanvas,
       texture: screenTexture,
     },
+    receiptTextures: receiptSlots.map((slot) => slot.texture),
+    setLedger,
     update,
   };
 }

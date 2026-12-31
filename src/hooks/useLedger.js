@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { DEFAULT_CURRENCY, normalizeCurrency } from '../lib/ledger.js';
 
 export const LEDGER_STORAGE_KEY = 'lemmecheck.ledger.v1';
+export const CURRENCY_STORAGE_KEY = 'lemmecheck.ledger.currency.v1';
 
 function makeId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -35,8 +37,17 @@ function loadEntries() {
   }
 }
 
+function loadCurrency() {
+  try {
+    return normalizeCurrency(window.localStorage.getItem(CURRENCY_STORAGE_KEY) || DEFAULT_CURRENCY);
+  } catch {
+    return DEFAULT_CURRENCY;
+  }
+}
+
 export function useLedger() {
   const [entries, setEntries] = useState(loadEntries);
+  const [currency, setCurrencyState] = useState(loadCurrency);
   const [storageOk, setStorageOk] = useState(true);
 
   useEffect(() => {
@@ -47,6 +58,18 @@ export function useLedger() {
       setStorageOk(false);
     }
   }, [entries]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CURRENCY_STORAGE_KEY, currency);
+    } catch {
+      // The currency still switches for this visit when storage is blocked.
+    }
+  }, [currency]);
+
+  const setCurrency = useCallback((next) => {
+    setCurrencyState(normalizeCurrency(next));
+  }, []);
 
   const addEntry = useCallback(({ type, amount, note = '', date }) => {
     const value = Math.round(Number(amount) * 100) / 100;
@@ -73,5 +96,5 @@ export function useLedger() {
     [entries],
   );
 
-  return { entries: sortedEntries, addEntry, removeEntry, storageOk };
+  return { entries: sortedEntries, addEntry, removeEntry, currency, setCurrency, storageOk };
 }
