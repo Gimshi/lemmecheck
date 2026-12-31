@@ -42,7 +42,8 @@ The cloud workspace holds the code, terminal, dev server, and preview. Task and 
 - Click or tap a real object in the scene, or use the room tools at the bottom of the screen.
 - Hover tooltips name each object and its action. The tools cover the same actions for keyboard and screen-reader users.
 - The room is responsive from 320px phones to wide desktops. Phones use a bottom sheet for the monitor and rest setup, and a tighter camera view of the desk and bed.
-- The sun shadow map is rendered once because no shadow-casting object moves. Dust, leaves, and curtains are soft animation only.
+- The window is a live sky dome drawn by one shader: sky gradient, drifting clouds, sun with rays, a textured moon, twinkling stars, and three hill ridges. Each day, evening, and night mood has its own sky, and the window sky blends with the room lights.
+- The sun shadow map is rendered once because no shadow-casting object moves. Dust, leaves, curtains, and sky are soft animation only.
 
 ### Monitor: today's list and history
 
@@ -113,7 +114,8 @@ src/
   three/
     RoomWorld.js           renderer, camera framing, picking, loop, cleanup
     buildRoom.js           room shell, furniture, props, lights, runtime
-    textures.js            code-drawn wood, plaster, floral, fabric, art, sky
+    textures.js            code-drawn wood, plaster, floral, fabric, art, receipts
+    shaders.js             cloth weave, sun shafts, and the live window sky
     monitorScreen.js       live canvas screen for the 3D monitor
 ```
 

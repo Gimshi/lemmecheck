@@ -95,7 +95,7 @@ UV0 = "UVMap"
 UV1 = "UVMap_Lightmap"
 LM_MARGIN = 0.010                   # 10 mm pack margin, inside the 8-15 mm spec
 
-PREVIEW_OBJ_NAMES = {"Preview_Camera", "Preview_Daylight", "Preview_Fill", "Preview_Bounce"}
+PREVIEW_OBJ_NAMES = {"Preview_Camera", "Preview_WindowSun", "Preview_DeskLamp", "Preview_Fill", "Preview_Bounce"}
 
 
 # ---------------------------------------------------------------------------
@@ -540,11 +540,12 @@ def make_backdrop_placeholder(name: str):
     set_ramp(
         ramp,
         [
-            (0.0, (0.035, 0.10, 0.035, 1.0)),
-            (0.42, (0.10, 0.22, 0.07, 1.0)),
-            (0.58, (0.33, 0.50, 0.40, 1.0)),
-            (0.8, (0.62, 0.76, 0.86, 1.0)),
-            (1.0, (0.70, 0.82, 0.92, 1.0)),
+            (0.0, (0.035, 0.10, 0.045, 1.0)),
+            (0.42, (0.09, 0.21, 0.08, 1.0)),
+            (0.56, (0.16, 0.32, 0.24, 1.0)),
+            (0.64, (0.86, 0.78, 0.66, 1.0)),
+            (0.82, (0.42, 0.66, 0.90, 1.0)),
+            (1.0, (0.24, 0.50, 0.84, 1.0)),
         ],
     )
     links.new(sep.outputs["Y"], ramp.inputs["Fac"])
@@ -1128,16 +1129,35 @@ def build_preview(coll):
         coll.objects.link(ob)
         return ob
 
-    area("Preview_Daylight", (2.45, 0.10, 1.78), (0.2, 0.15, 1.15), 300.0, 2.2, 1.6, (1.0, 0.95, 0.86))
-    area("Preview_Fill", (-0.35, -1.55, 2.25), (0.15, 0.65, 1.05), 35.0, 1.6, 1.2, (0.93, 0.96, 1.0))
-    area("Preview_Bounce", (0.0, -0.10, 2.56), (0.0, 0.0, 0.0), 22.0, 1.7, 2.6, (1.0, 0.88, 0.72))
+    # One soft sun key from outside the window (indoor window recipe).
+    sun_data = bpy.data.lights.new("Preview_WindowSun", "SUN")
+    sun_data.energy = 5.0
+    sun_data.color = (1.0, 0.93, 0.84)
+    sun_data.angle = math.radians(3.0)
+    sun = bpy.data.objects.new("Preview_WindowSun", sun_data)
+    sun.location = (6.0, 1.7, 2.1)
+    look_at(sun, (-0.9, 0.15, 0.55))
+    coll.objects.link(sun)
+
+    # Practical desk lamp at the slot, warm against the cool fill.
+    lamp_data = bpy.data.lights.new("Preview_DeskLamp", "POINT")
+    lamp_data.energy = 10.0
+    lamp_data.color = (1.0, 0.72, 0.42)
+    lamp_data.shadow_soft_size = 0.04
+    lamp = bpy.data.objects.new("Preview_DeskLamp", lamp_data)
+    lamp.location = (0.82, 1.12, 1.02)
+    coll.objects.link(lamp)
+
+    # Small cool fill from the camera side so shapes stay readable.
+    area("Preview_Fill", (-0.5, -1.6, 2.2), (0.2, 0.7, 1.0), 60.0, 1.8, 1.3, (0.86, 0.92, 1.0))
+    area("Preview_Bounce", (0.0, -0.1, 2.56), (0.0, 0.0, 0.0), 16.0, 1.7, 2.6, (1.0, 0.9, 0.78))
 
     world = bpy.data.worlds.new("Preview_World")
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     if bg is not None:
-        bg.inputs["Color"].default_value = (0.035, 0.04, 0.05, 1.0)
-        bg.inputs["Strength"].default_value = 0.5
+        bg.inputs["Color"].default_value = (0.04, 0.05, 0.07, 1.0)
+        bg.inputs["Strength"].default_value = 0.3
     bpy.context.scene.world = world
     return cam
 

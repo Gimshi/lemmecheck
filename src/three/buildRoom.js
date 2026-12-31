@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildReceiptSpecs, drawReceiptPaper } from './receiptPapers.js';
-import { applyFabricShader, createSunShafts } from './shaders.js';
+import { applyFabricShader, createSunShafts, createWindowSky } from './shaders.js';
 import { DAY_PRESETS } from './dayCycle.js';
 
 function mulberry32(seed) {
@@ -571,72 +571,93 @@ export function buildRoom(scene, textures) {
   // A single ray target for the whole window opening.
   addHit(scene, 'curtains', 0.1, 1.54, windowWidth - 0.08, 3.11, 1.77, windowMidZ);
 
-  // Outside backdrop and foliage
-  const skyMaterial = new THREE.MeshBasicMaterial({
-    map: textures.skyDay,
-    toneMapped: false,
-    depthWrite: true,
-  });
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), skyMaterial);
-  sky.rotation.y = -Math.PI / 2;
-  sky.position.set(6.6, 2.0, -0.2);
-  scene.add(sky);
+  // Outside sky dome and foliage
+  const skyDome = createWindowSky({ segments: mobile ? [40, 26] : [72, 44] });
+  scene.add(skyDome.group);
 
   const foliage = new THREE.Group();
   foliage.name = 'outside-foliage';
   scene.add(foliage);
 
   const branchData = [
-    [[5.6, 2.35, -2.8], [4.18, 2.08, 0.35], 0.1, 0.07],
-    [[5.15, 1.18, 1.2], [4.2, 2.02, 0.82], 0.065, 0.045],
-    [[5.25, 2.78, -1.1], [4.12, 1.78, -1.32], 0.06, 0.04],
-    [[5.4, 1.2, -1.4], [4.55, 2.42, -0.55], 0.055, 0.038],
-    [[5.35, 1.7, 0.45], [4.7, 2.74, 0.25], 0.045, 0.03],
+    // Low boughs that follow the sill line.
+    [[5.3, 0.74, -1.75], [4.12, 0.99, -1.3], 0.055, 0.03],
+    [[4.2, 1.0, -1.25], [4.1, 1.03, -0.1], 0.032, 0.02],
+    [[5.25, 0.8, 1.15], [4.12, 0.98, 0.35], 0.05, 0.028],
+    // One light sprig at the top-right corner of the window.
+    [[5.35, 3.08, -1.5], [4.22, 2.72, -0.62], 0.05, 0.028],
+    // A quiet bough behind the right curtain.
+    [[5.1, 2.2, 2.1], [4.6, 1.75, 1.75], 0.05, 0.03],
   ];
   branchData.forEach(([start, end, rTop, rBottom]) => {
     addStick(foliage, start, end, rTop, rBottom, materials.bark, {
       pick: false,
       cast: false,
       receive: false,
-      radialSegments: 7,
+      radialSegments: mobile ? 6 : 9,
     });
   });
 
+  // Leaves only frame the view: a low fringe above the sill, one sprig in the
+  // top-right corner, and a bough behind the right curtain. The panes stay
+  // open so the sun, moon, stars, and hills read clearly.
   const leafClusters = [
-    [4.1, 1.32, -1.72, 0.26, 22],
-    [4.08, 1.85, -1.58, 0.3, 24],
-    [4.1, 2.38, -1.7, 0.28, 22],
-    [4.2, 2.5, -1.1, 0.32, 26],
-    [4.16, 1.28, -1.15, 0.22, 16],
-    [4.12, 1.38, 1.18, 0.3, 22],
-    [4.12, 1.95, 1.05, 0.32, 24],
-    [4.18, 2.48, 1.12, 0.3, 24],
-    [4.3, 2.62, 0.45, 0.32, 26],
-    [4.32, 2.6, -0.35, 0.32, 26],
-    [4.25, 2.52, 0.05, 0.28, 20],
-    [4.45, 1.74, 0.48, 0.24, 16],
-    [4.5, 2.2, -0.48, 0.24, 16],
-    [4.95, 1.82, -0.05, 0.48, 24],
-    [4.95, 2.58, -1.72, 0.4, 18],
-    [4.85, 1.5, 1.25, 0.36, 16],
-    [5.12, 2.48, 1.05, 0.38, 16],
+    [4.12, 0.99, -1.5, 0.16, 12],
+    [4.12, 1.02, -1.02, 0.17, 12],
+    [4.13, 1.0, -0.55, 0.16, 11],
+    [4.14, 1.0, -0.08, 0.15, 10],
+    [4.12, 1.0, 0.38, 0.15, 10],
+    [4.22, 2.7, -0.62, 0.17, 13],
+    [4.34, 2.78, -0.46, 0.13, 8],
+    [4.66, 1.75, 1.76, 0.24, 14],
+    [4.85, 2.35, 1.62, 0.24, 12],
   ];
+
+  // One curled leaf blade: tapered, cupped across the middle, bent along its length.
+  function makeLeafGeometry() {
+    const rows = mobile ? 6 : 10;
+    const cols = mobile ? 4 : 6;
+    const positions = [];
+    const colors = [];
+    const indices = [];
+    for (let r = 0; r <= rows; r += 1) {
+      const along = r / rows;
+      const halfWidth = 0.44 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(along, 0.8))), 0.82);
+      const droop = -0.2 * along * along;
+      for (let c = 0; c <= cols; c += 1) {
+        const across = (c / cols) * 2 - 1;
+        const cup = 0.2 * (1 - across * across) * Math.sin(Math.PI * Math.pow(along, 0.75));
+        positions.push(across * halfWidth, along, cup + droop + 0.08 * across * across);
+        const vein = 1 - Math.min(1, Math.abs(across) * 4.2);
+        const shade = Math.min(1.02, 0.6 + 0.34 * along + 0.12 * vein + 0.04 * (1 - across * across));
+        colors.push(shade, shade, shade);
+      }
+    }
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const a = r * (cols + 1) + c;
+        const b = a + 1;
+        const d = a + cols + 1;
+        const e = d + 1;
+        indices.push(a, d, b, b, d, e);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    return geometry;
+  }
 
   const leafRandom = mulberry32(211);
   const leafTotal = leafClusters.reduce((sum, cluster) => sum + cluster[4], 0);
-  const leafGeometry = new THREE.SphereGeometry(1, 7, 5);
-  {
-    const normals = leafGeometry.attributes.normal;
-    const shades = new Float32Array(leafGeometry.attributes.position.count * 3);
-    for (let i = 0; i < leafGeometry.attributes.position.count; i += 1) {
-      const shade = Math.max(0.5, Math.min(1.05, 0.64 + 0.36 * (normals.getY(i) * 0.5 + 0.5) + normals.getZ(i) * 0.05));
-      shades[i * 3] = shade;
-      shades[i * 3 + 1] = shade;
-      shades[i * 3 + 2] = shade;
-    }
-    leafGeometry.setAttribute('color', new THREE.BufferAttribute(shades, 3));
-  }
-  const leafMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
+  const leafGeometry = makeLeafGeometry();
+  const leafMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
   const leaves = new THREE.InstancedMesh(leafGeometry, leafMaterial, leafTotal);
   const leafMatrix = new THREE.Object3D();
   const leafColor = new THREE.Color();
@@ -649,21 +670,21 @@ export function buildRoom(scene, textures) {
       const x = cx + Math.sin(phi) * Math.cos(theta) * r * 0.72;
       const y = cy + Math.cos(phi) * r;
       const z = cz + Math.sin(phi) * Math.sin(theta) * r * 1.15;
-      const size = 0.085 + leafRandom() * 0.075;
+      const size = 0.15 + leafRandom() * 0.1;
       leafMatrix.position.set(x, y, z);
       leafMatrix.rotation.set(
-        leafRandom() * 1.5 - 0.4,
+        leafRandom() * 1.7 - 0.9,
         leafRandom() * Math.PI * 2,
-        leafRandom() * 1.2 - 0.6,
+        leafRandom() * 1.3 - 0.65,
       );
-      leafMatrix.scale.set(size * (0.9 + leafRandom() * 0.35), size * 0.34, size * 1.6);
+      leafMatrix.scale.set(size * (0.72 + leafRandom() * 0.2), size, size * 0.62);
       leafMatrix.updateMatrix();
       leaves.setMatrixAt(leafIndex, leafMatrix.matrix);
 
       const lit = leafRandom();
       const hue = 0.252 + leafRandom() * 0.07;
       const saturation = 0.42 + leafRandom() * 0.18;
-      const lightness = 0.26 + lit * 0.17 + (y > 2.2 ? 0.04 : 0);
+      const lightness = 0.24 + lit * 0.17 + (y > 2.2 ? 0.05 : 0);
       leafColor.setHSL(hue, saturation, lightness);
       leaves.setColorAt(leafIndex, leafColor);
       leafIndex += 1;
@@ -1556,7 +1577,21 @@ export function buildRoom(scene, textures) {
     dustColor: new THREE.Color(preset.dustColor),
     leafTint: new THREE.Color(preset.leafTint),
     windowTint: new THREE.Color(preset.windowTint),
-    moonBlend: preset.sky === 'night' ? 1 : 0,
+    moonBlend: preset.sky.moon,
+    // Window sky dome.
+    skyTop: new THREE.Color(preset.sky.top),
+    skyMid: new THREE.Color(preset.sky.mid),
+    skyHorizon: new THREE.Color(preset.sky.horizon),
+    skySun: new THREE.Color(preset.sky.sun),
+    skySunDir: new THREE.Vector3(...preset.sky.sunDir),
+    skyMoon: new THREE.Color(preset.sky.moonColor),
+    skyMoonHalo: new THREE.Color(preset.sky.moonHalo),
+    skyMoonDir: new THREE.Vector3(...preset.sky.moonDir),
+    skyStars: new THREE.Color(preset.sky.stars),
+    skyCloud: new THREE.Color(preset.sky.cloud),
+    skyCloudShade: new THREE.Color(preset.sky.cloudShade),
+    skyHillFar: new THREE.Color(preset.sky.hillFar),
+    skyHillNear: new THREE.Color(preset.sky.hillNear),
     numbers: {
       exposure: preset.exposure,
       hemi: preset.hemi,
@@ -1574,6 +1609,13 @@ export function buildRoom(scene, textures) {
       monitorBoost: preset.monitorBoost,
       ceilingGlow: preset.ceilingGlow,
       windowOpacity: preset.windowOpacity,
+      skySunSize: preset.sky.sunSize,
+      skySunGlow: preset.sky.sunGlow,
+      skySunVisible: preset.sky.sunVisible,
+      skyMoonSize: preset.sky.moonSize,
+      skyMoonVisible: preset.sky.moonVisible,
+      skyStarsAmount: preset.sky.starsAmount,
+      skyClouds: preset.sky.clouds,
     },
   });
 
@@ -1582,19 +1624,35 @@ export function buildRoom(scene, textures) {
   );
   const env = makeEnv(DAY_PRESETS.day);
   let dayPhase = 'day';
-  let skyName = 'day';
-  const TINT_KEYS = ['background', 'hemiSky', 'hemiGround', 'ambientColor', 'sunColor', 'fillColor', 'bedSpotColor', 'bedGlowColor', 'shaftColor', 'dustColor', 'leafTint', 'windowTint'];
-
-  function setSky(name) {
-    if (name === skyName) return;
-    skyName = name;
-    skyMaterial.map = textures[`sky${name[0].toUpperCase()}${name.slice(1)}`];
-    skyMaterial.needsUpdate = true;
-  }
+  const TINT_KEYS = [
+    'background',
+    'hemiSky',
+    'hemiGround',
+    'ambientColor',
+    'sunColor',
+    'fillColor',
+    'bedSpotColor',
+    'bedGlowColor',
+    'shaftColor',
+    'dustColor',
+    'leafTint',
+    'windowTint',
+    'skyTop',
+    'skyMid',
+    'skyHorizon',
+    'skySun',
+    'skyMoon',
+    'skyMoonHalo',
+    'skyStars',
+    'skyCloud',
+    'skyCloudShade',
+    'skyHillFar',
+    'skyHillNear',
+  ];
+  const VECTOR_KEYS = ['sunPos', 'skySunDir', 'skyMoonDir'];
 
   function setDayPhase(next) {
     dayPhase = DAY_PRESETS[next] ? next : 'day';
-    setSky(DAY_PRESETS[dayPhase].sky);
     return dayPhase;
   }
 
@@ -1606,8 +1664,10 @@ export function buildRoom(scene, textures) {
         value.copy(target[key]);
       }
     }
-    env.sunPos.lerp(target.sunPos, k);
-    if (env.sunPos.distanceToSquared(target.sunPos) < 1e-7) env.sunPos.copy(target.sunPos);
+    for (const key of VECTOR_KEYS) {
+      env[key].lerp(target[key], k);
+      if (env[key].distanceToSquared(target[key]) < 1e-7) env[key].copy(target[key]);
+    }
     env.moonBlend += (target.moonBlend - env.moonBlend) * k;
     if (Math.abs(env.moonBlend - target.moonBlend) < 1e-4) env.moonBlend = target.moonBlend;
     for (const key of Object.keys(env.numbers)) {
@@ -1666,8 +1726,9 @@ export function buildRoom(scene, textures) {
     bedGlow.intensity = n.bedGlow * (1 - dim * 0.35) * (0.82 + 0.18 * open);
     monitorLight.intensity = (n.monitorBase + monitorGlow * n.monitorBoost) * (1 - dim * 0.35);
     shafts.update({ time, open, dim, color: env.shaftColor, opacity: n.shaft });
+    skyDome.update({ time: motion ? time : 0, env });
 
-    const scale = 0.24 + 0.76 * (1 - open);
+    const scale = 0.16 + 0.84 * (1 - open);
     curtains.forEach(({ group, mesh, phase }, index) => {
       group.scale.x = scale;
       if (motion) {

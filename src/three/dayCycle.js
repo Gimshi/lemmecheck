@@ -1,5 +1,14 @@
 // Light, sky, and shader presets for each time of day.
 // One preset describes the whole room mood. buildRoom blends between them.
+
+// A direction into the sky seen through the window.
+// az = degrees right of straight ahead (-z), el = degrees above the horizon.
+function skyDir(az, el) {
+  const a = (az * Math.PI) / 180;
+  const e = (el * Math.PI) / 180;
+  return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
+}
+
 export const DAY_PRESETS = {
   day: {
     background: 0x151b13,
@@ -31,7 +40,29 @@ export const DAY_PRESETS = {
     leafTint: 0xffffff,
     windowTint: 0xd9ecdf,
     windowOpacity: 0.07,
-    sky: 'day',
+    sky: {
+      moon: 0,
+      top: 0x2364b6,
+      mid: 0x6faee8,
+      horizon: 0xffe9c4,
+      sun: 0xfff4d6,
+      sunDir: skyDir(19.7, 2.3),
+      sunSize: 0.018,
+      sunGlow: 0.75,
+      sunVisible: 1,
+      moonColor: 0xf3f6ff,
+      moonHalo: 0x9db8f0,
+      moonDir: skyDir(20.0, 1.6),
+      moonSize: 0.022,
+      moonVisible: 0,
+      stars: 0xdbe8ff,
+      starsAmount: 0,
+      cloud: 0xf6faff,
+      cloudShade: 0xa9c2dc,
+      clouds: 0.36,
+      hillFar: 0x9fbccd,
+      hillNear: 0x608673,
+    },
   },
   evening: {
     background: 0x1a120e,
@@ -63,7 +94,29 @@ export const DAY_PRESETS = {
     leafTint: 0xb98a72,
     windowTint: 0xf2cfae,
     windowOpacity: 0.06,
-    sky: 'evening',
+    sky: {
+      moon: 0.16,
+      top: 0x1a1848,
+      mid: 0x9a3f73,
+      horizon: 0xffa24f,
+      sun: 0xffc98a,
+      sunDir: skyDir(19.6, 1.55),
+      sunSize: 0.022,
+      sunGlow: 1.0,
+      sunVisible: 1,
+      moonColor: 0xf3e8e6,
+      moonHalo: 0xd8a8c8,
+      moonDir: skyDir(24.6, 2.7),
+      moonSize: 0.024,
+      moonVisible: 0.3,
+      stars: 0xffe6d8,
+      starsAmount: 0.5,
+      cloud: 0xffb98a,
+      cloudShade: 0x4a2c58,
+      clouds: 0.42,
+      hillFar: 0x7b4a66,
+      hillNear: 0x33213c,
+    },
   },
   night: {
     background: 0x070a10,
@@ -95,6 +148,28 @@ export const DAY_PRESETS = {
     leafTint: 0x1f2c46,
     windowTint: 0x9fb6e6,
     windowOpacity: 0.05,
-    sky: 'night',
+    sky: {
+      moon: 1,
+      top: 0x02040b,
+      mid: 0x061126,
+      horizon: 0x11264f,
+      sun: 0x6f8fd8,
+      sunDir: skyDir(20.0, -1.5),
+      sunSize: 0.04,
+      sunGlow: 0.3,
+      sunVisible: 0,
+      moonColor: 0xf5f7ff,
+      moonHalo: 0x86a6ee,
+      moonDir: skyDir(19.8, 2.05),
+      moonSize: 0.022,
+      moonVisible: 1,
+      stars: 0xdde9ff,
+      starsAmount: 1,
+      cloud: 0x6f8cc4,
+      cloudShade: 0x0a1730,
+      clouds: 0.28,
+      hillFar: 0x0f2144,
+      hillNear: 0x040913,
+    },
   },
 };

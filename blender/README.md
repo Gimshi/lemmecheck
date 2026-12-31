@@ -71,4 +71,4 @@ glTF does not carry procedural node graphs. The `.glb` keeps the meshes, UV laye
 
 ## Preview rig
 
-The `Preview` collection holds the camera (`Preview_Camera`) and three area lights: daylight outside the window, a soft fill, and a warm ceiling bounce. The camera looks from the front-left toward the back-right corner, like `room_reference.jpg`. The light rig is for the preview only. It is not in the `.glb`.
+The `Preview` collection holds the camera (`Preview_Camera`) and a small indoor window lighting rig: one soft sun key outside the window (`Preview_WindowSun`), a warm practical lamp at the desk lamp slot (`Preview_DeskLamp`), a cool camera-side fill (`Preview_Fill`), and a low warm ceiling bounce (`Preview_Bounce`). The camera looks from the front-left toward the back-right corner, like `room_reference.jpg`. The light rig is for the preview only. It is not in the `.glb`.
