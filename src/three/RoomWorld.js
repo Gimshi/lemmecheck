@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createTextures } from './textures.js';
 import { buildRoom } from './buildRoom.js';
 import { drawMonitorScreen } from './monitorScreen.js';
+import { DAY_PRESETS } from './dayCycle.js';
 import { dateKey, formatLongDate } from '../lib/date.js';
 
 const CAMERA_RATE = 4.2;
@@ -33,6 +34,8 @@ export class RoomWorld {
     this.textures = createTextures(this.renderer);
     this.room = buildRoom(this.scene, this.textures);
     this.pickables = this.room.pickables;
+    this.phase = 'day';
+    this.phaseExposure = DAY_PRESETS.day.exposure;
 
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
@@ -142,6 +145,15 @@ export class RoomWorld {
 
   setCurtains(open) {
     this.curtainsOpen = Boolean(open);
+    this.needsRender = true;
+  }
+
+  setDayPhase(phase) {
+    const next = DAY_PRESETS[phase] ? phase : 'day';
+    if (next === this.phase) return;
+    this.phase = next;
+    this.room.setDayPhase(next);
+    if (this.reducedMotion) this.room.update({ phase: next, snap: true });
     this.needsRender = true;
   }
 
@@ -309,15 +321,21 @@ export class RoomWorld {
     this.monitorLevel = approach(this.monitorLevel, this.view.monitorOpen ? 1 : 0, 4.2);
 
     this.applyCamera(dt, snap);
-    this.room.update({
+    const phaseExposure = (DAY_PRESETS[this.phase] ?? DAY_PRESETS.day).exposure;
+    this.phaseExposure = approach(this.phaseExposure, phaseExposure, 1.6);
+    const sunMoved = this.room.update({
       time,
+      dt,
+      phase: this.phase,
+      snap,
       lamp: this.lampLevel,
       curtainsOpen: this.curtainLevel,
       restDim: this.restLevel,
       monitorGlow: this.monitorLevel,
       motion: !this.reducedMotion,
     });
-    this.renderer.toneMappingExposure = 0.97 - this.restLevel * 0.13;
+    if (sunMoved) this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.toneMappingExposure = this.phaseExposure - this.restLevel * 0.13;
   }
 
   // ---------------------------------------------------------------------------

@@ -7,6 +7,7 @@ import RestSetup from './components/RestSetup.jsx';
 import RestMode from './components/RestMode.jsx';
 import { createChime } from './lib/alarm.js';
 import { formatClock, formatDuration, formatHeaderDate } from './lib/date.js';
+import { getDayPhase } from './lib/timeOfDay.js';
 import { useDayKey, useNow } from './hooks/useTime.js';
 import { useTasks } from './hooks/useTasks.js';
 import { useRoomPreferences } from './hooks/useRoomPreferences.js';
@@ -46,6 +47,7 @@ function Wordmark({ className = '' }) {
 export default function App() {
   const todayKey = useDayKey();
   const now = useNow(15000);
+  const dayPhase = getDayPhase(now);
   const { todayTasks, history, addTask, toggleTask, removeTask, storageOk } = useTasks(todayKey);
   const ledger = useLedger();
   const room = useRoomPreferences();
@@ -217,6 +219,7 @@ export default function App() {
         todayKey={todayKey}
         ledgerEntries={ledger.entries}
         currency={ledger.currency}
+        dayPhase={dayPhase}
         lampOn={room.lampOn}
         curtainsOpen={room.curtainsOpen}
         restActive={restActive}

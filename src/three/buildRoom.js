@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildReceiptSpecs, drawReceiptPaper } from './receiptPapers.js';
 import { applyFabricShader, createSunShafts } from './shaders.js';
+import { DAY_PRESETS } from './dayCycle.js';
 
 function mulberry32(seed) {
   let value = seed >>> 0;
@@ -572,7 +573,7 @@ export function buildRoom(scene, textures) {
 
   // Outside backdrop and foliage
   const skyMaterial = new THREE.MeshBasicMaterial({
-    map: textures.sky,
+    map: textures.skyDay,
     toneMapped: false,
     depthWrite: true,
   });
@@ -1183,6 +1184,9 @@ export function buildRoom(scene, textures) {
   const monitorLight = new THREE.PointLight(0xd4e6c3, 0.35, 2.2, 2);
   monitorLight.position.set(0, -0.02, 0.62);
   monitorGroup.add(monitorLight);
+  // The monitor's own light goes cool blue at night.
+  const MONITOR_DAY = new THREE.Color(0xd4e6c3);
+  const MONITOR_NIGHT = new THREE.Color(0xa9c2ee);
 
   const monitorFront = new THREE.Vector2(Math.sin(MONITOR_YAW), Math.cos(MONITOR_YAW));
   const monitorRight = new THREE.Vector2(Math.cos(MONITOR_YAW), -Math.sin(MONITOR_YAW));
@@ -1265,7 +1269,6 @@ export function buildRoom(scene, textures) {
   const lampLight = new THREE.PointLight(0xffb066, 12, 6.5, 1.6);
   lampLight.position.set(1.56, deskTop + 0.36, -1.86);
   scene.add(lampLight);
-  const LAMP_MAX = 12;
 
   // ---------------------------------------------------------------------------
   // Mug, pen cup, flowers, book stack
@@ -1535,14 +1538,82 @@ export function buildRoom(scene, textures) {
   const shafts = createSunShafts({ mobile });
   scene.add(shafts.group);
 
-  const baseLights = {
-    hemi: hemi.intensity,
-    ambient: ambient.intensity,
-    sun: sun.intensity,
-    fill: fill.intensity,
-    bedSpot: bedSpot.intensity,
-    bedGlow: bedGlow.intensity,
-  };
+  // ---------------------------------------------------------------------------
+  // Time-of-day mood (day, evening, night)
+  // ---------------------------------------------------------------------------
+
+  const makeEnv = (preset) => ({
+    background: new THREE.Color(preset.background),
+    hemiSky: new THREE.Color(preset.hemiSky),
+    hemiGround: new THREE.Color(preset.hemiGround),
+    ambientColor: new THREE.Color(preset.ambientColor),
+    sunPos: new THREE.Vector3(...preset.sunPos),
+    sunColor: new THREE.Color(preset.sunColor),
+    fillColor: new THREE.Color(preset.fillColor),
+    bedSpotColor: new THREE.Color(preset.bedSpotColor),
+    bedGlowColor: new THREE.Color(preset.bedGlowColor),
+    shaftColor: new THREE.Color(preset.shaftColor),
+    dustColor: new THREE.Color(preset.dustColor),
+    leafTint: new THREE.Color(preset.leafTint),
+    windowTint: new THREE.Color(preset.windowTint),
+    moonBlend: preset.sky === 'night' ? 1 : 0,
+    numbers: {
+      exposure: preset.exposure,
+      hemi: preset.hemi,
+      ambient: preset.ambient,
+      sun: preset.sun,
+      fill: preset.fill,
+      bedSpot: preset.bedSpot,
+      bedGlow: preset.bedGlow,
+      lampMax: preset.lampMax,
+      lampShade: preset.lampShade,
+      lampBulb: preset.lampBulb,
+      shaft: preset.shaft,
+      dust: preset.dust,
+      monitorBase: preset.monitorBase,
+      monitorBoost: preset.monitorBoost,
+      ceilingGlow: preset.ceilingGlow,
+      windowOpacity: preset.windowOpacity,
+    },
+  });
+
+  const phaseEnvs = Object.fromEntries(
+    Object.entries(DAY_PRESETS).map(([key, preset]) => [key, makeEnv(preset)]),
+  );
+  const env = makeEnv(DAY_PRESETS.day);
+  let dayPhase = 'day';
+  let skyName = 'day';
+  const TINT_KEYS = ['background', 'hemiSky', 'hemiGround', 'ambientColor', 'sunColor', 'fillColor', 'bedSpotColor', 'bedGlowColor', 'shaftColor', 'dustColor', 'leafTint', 'windowTint'];
+
+  function setSky(name) {
+    if (name === skyName) return;
+    skyName = name;
+    skyMaterial.map = textures[`sky${name[0].toUpperCase()}${name.slice(1)}`];
+    skyMaterial.needsUpdate = true;
+  }
+
+  function setDayPhase(next) {
+    dayPhase = DAY_PRESETS[next] ? next : 'day';
+    setSky(DAY_PRESETS[dayPhase].sky);
+    return dayPhase;
+  }
+
+  function blendEnv(target, k) {
+    for (const key of TINT_KEYS) {
+      const value = env[key];
+      value.lerp(target[key], k);
+      if (Math.abs(value.r - target[key].r) + Math.abs(value.g - target[key].g) + Math.abs(value.b - target[key].b) < 1e-4) {
+        value.copy(target[key]);
+      }
+    }
+    env.sunPos.lerp(target.sunPos, k);
+    if (env.sunPos.distanceToSquared(target.sunPos) < 1e-7) env.sunPos.copy(target.sunPos);
+    env.moonBlend += (target.moonBlend - env.moonBlend) * k;
+    if (Math.abs(env.moonBlend - target.moonBlend) < 1e-4) env.moonBlend = target.moonBlend;
+    for (const key of Object.keys(env.numbers)) {
+      env.numbers[key] += (target.numbers[key] - env.numbers[key]) * k;
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // Runtime controls
@@ -1550,23 +1621,51 @@ export function buildRoom(scene, textures) {
 
   const dustPosition = dustGeometry.attributes.position;
 
-  function update({ time = 0, lamp = 1, curtainsOpen = 1, restDim = 0, monitorGlow = 0, motion = true }) {
+  function update({ time = 0, lamp = 1, curtainsOpen = 1, restDim = 0, monitorGlow = 0, motion = true, dt = 0, phase, snap = false }) {
+    if (phase) setDayPhase(phase);
+    const target = phaseEnvs[dayPhase] ?? phaseEnvs.day;
+    const k = snap || dt <= 0 ? 1 : 1 - Math.exp(-dt * 1.6);
+    blendEnv(target, k);
+    const n = env.numbers;
+
     const open = Math.max(0, Math.min(1, curtainsOpen));
     const dim = Math.max(0, Math.min(1, restDim));
     const lampLevel = Math.max(0, Math.min(1, lamp));
 
-    materials.lampShade.emissiveIntensity = 0.02 + lampLevel * 1.35;
-    materials.lampBulb.emissiveIntensity = 0.05 + lampLevel * 3.6;
-    lampLight.intensity = LAMP_MAX * lampLevel;
+    // Paint the blended mood onto the lights, sky, and materials.
+    const sceneBackground = scene.background;
+    if (sceneBackground?.isColor) sceneBackground.copy(env.background);
+    hemi.color.copy(env.hemiSky);
+    hemi.groundColor.copy(env.hemiGround);
+    ambient.color.copy(env.ambientColor);
+    sun.color.copy(env.sunColor);
+    fill.color.copy(env.fillColor);
+    bedSpot.color.copy(env.bedSpotColor);
+    bedGlow.color.copy(env.bedGlowColor);
+    dustMaterial.color.copy(env.dustColor);
+    leafMaterial.color.copy(env.leafTint);
+    materials.windowGlass.color.copy(env.windowTint);
+    materials.windowGlass.opacity = n.windowOpacity;
+    materials.ceiling.emissiveIntensity = n.ceilingGlow;
+    monitorLight.color.copy(MONITOR_DAY).lerp(MONITOR_NIGHT, env.moonBlend);
+    let sunMoved = false;
+    if (sun.position.distanceToSquared(env.sunPos) > 1e-10) {
+      sun.position.copy(env.sunPos);
+      sunMoved = true;
+    }
 
-    hemi.intensity = baseLights.hemi * (1 - dim * 0.45) * (0.82 + 0.18 * open);
-    ambient.intensity = baseLights.ambient * (1 - dim * 0.4) * (0.85 + 0.15 * open);
-    sun.intensity = baseLights.sun * (1 - dim * 0.45) * (0.12 + 0.88 * open);
-    fill.intensity = baseLights.fill * (1 - dim * 0.4) * (1 + (1 - open) * 0.25);
-    bedSpot.intensity = baseLights.bedSpot * (1 - dim * 0.35) * (0.22 + 0.78 * open);
-    bedGlow.intensity = baseLights.bedGlow * (1 - dim * 0.35) * (0.82 + 0.18 * open);
-    monitorLight.intensity = (0.35 + monitorGlow * 2.1) * (1 - dim * 0.35);
-    shafts.update({ time, open, dim });
+    materials.lampShade.emissiveIntensity = 0.02 + lampLevel * n.lampShade;
+    materials.lampBulb.emissiveIntensity = 0.05 + lampLevel * n.lampBulb;
+    lampLight.intensity = n.lampMax * lampLevel;
+
+    hemi.intensity = n.hemi * (1 - dim * 0.45) * (0.82 + 0.18 * open);
+    ambient.intensity = n.ambient * (1 - dim * 0.4) * (0.85 + 0.15 * open);
+    sun.intensity = n.sun * (1 - dim * 0.45) * (0.12 + 0.88 * open);
+    fill.intensity = n.fill * (1 - dim * 0.4) * (1 + (1 - open) * 0.25);
+    bedSpot.intensity = n.bedSpot * (1 - dim * 0.35) * (0.22 + 0.78 * open);
+    bedGlow.intensity = n.bedGlow * (1 - dim * 0.35) * (0.82 + 0.18 * open);
+    monitorLight.intensity = (n.monitorBase + monitorGlow * n.monitorBoost) * (1 - dim * 0.35);
+    shafts.update({ time, open, dim, color: env.shaftColor, opacity: n.shaft });
 
     const scale = 0.24 + 0.76 * (1 - open);
     curtains.forEach(({ group, mesh, phase }, index) => {
@@ -1596,7 +1695,7 @@ export function buildRoom(scene, textures) {
         : tilt;
     });
 
-    dustMaterial.opacity = 0.46 * (1 - dim * 0.5) * (0.25 + 0.75 * open);
+    dustMaterial.opacity = n.dust * (1 - dim * 0.5) * (0.25 + 0.75 * open);
     dust.visible = dustMaterial.opacity > 0.02;
     if (motion && dust.visible) {
       for (let i = 0; i < dustCount; i += 1) {
@@ -1612,9 +1711,10 @@ export function buildRoom(scene, textures) {
       }
       dustPosition.needsUpdate = true;
     }
+    return sunMoved;
   }
 
-  update({ time: 0, lamp: 1, curtainsOpen: 1, restDim: 0, monitorGlow: 0, motion: false });
+  update({ time: 0, lamp: 1, curtainsOpen: 1, restDim: 0, monitorGlow: 0, motion: false, snap: true });
 
   return {
     pickables,
@@ -1625,6 +1725,7 @@ export function buildRoom(scene, textures) {
     },
     receiptTextures: receiptSlots.map((slot) => slot.texture),
     setLedger,
+    setDayPhase,
     update,
   };
 }

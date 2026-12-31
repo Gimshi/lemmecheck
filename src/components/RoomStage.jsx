@@ -38,6 +38,7 @@ export default function RoomStage({
   todayKey,
   ledgerEntries,
   currency,
+  dayPhase,
   lampOn,
   curtainsOpen,
   restActive,
@@ -86,6 +87,10 @@ export default function RoomStage({
   useEffect(() => {
     worldRef.current?.setLedger(ledgerEntries, currency, todayKey);
   }, [ledgerEntries, currency, todayKey]);
+
+  useEffect(() => {
+    worldRef.current?.setDayPhase(dayPhase);
+  }, [dayPhase]);
 
   useEffect(() => {
     worldRef.current?.setLamp(lampOn);

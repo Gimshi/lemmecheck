@@ -303,7 +303,7 @@ function drawFabric(ctx, w, h, dark = false) {
   }
 }
 
-function drawSky(ctx, w, h) {
+function drawSkyDay(ctx, w, h) {
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, '#f8f4e5');
   sky.addColorStop(0.35, '#e2ecd7');
@@ -318,6 +318,115 @@ function drawSky(ctx, w, h) {
   glow.addColorStop(1, 'rgba(255,246,214,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
+}
+
+function drawSkyEvening(ctx, w, h) {
+  const rnd = mulberry32(701);
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#2a2546');
+  sky.addColorStop(0.3, '#63365c');
+  sky.addColorStop(0.48, '#b9554f');
+  sky.addColorStop(0.6, '#f09356');
+  sky.addColorStop(0.75, '#f8c680');
+  sky.addColorStop(1, '#f0d29b');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // A few early stars high in the sky.
+  for (let i = 0; i < 40; i += 1) {
+    const x = rnd() * w;
+    const y = rnd() * h * 0.3;
+    ctx.fillStyle = `rgba(255, 236, 220, ${0.2 + rnd() * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 0.7 + rnd() * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Low sun and its glow.
+  const gx = w * 0.3;
+  const gy = h * 0.6;
+  const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, w * 0.44);
+  glow.addColorStop(0, 'rgba(255, 238, 196, 0.95)');
+  glow.addColorStop(0.16, 'rgba(255, 198, 124, 0.62)');
+  glow.addColorStop(0.52, 'rgba(255, 140, 90, 0.2)');
+  glow.addColorStop(1, 'rgba(255, 140, 90, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(255, 247, 222, 0.96)';
+  ctx.beginPath();
+  ctx.arc(gx, gy, w * 0.046, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Long sunset cloud streaks.
+  for (let i = 0; i < 12; i += 1) {
+    const y = h * (0.3 + rnd() * 0.38);
+    const band = ctx.createLinearGradient(0, y - 14, 0, y + 18);
+    band.addColorStop(0, 'rgba(255, 170, 120, 0)');
+    band.addColorStop(0.45, `rgba(78, 42, 78, ${0.16 + rnd() * 0.14})`);
+    band.addColorStop(0.75, `rgba(255, 186, 130, ${0.1 + rnd() * 0.12})`);
+    band.addColorStop(1, 'rgba(255, 170, 120, 0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, y - 18, w, 36);
+  }
+}
+
+function drawSkyNight(ctx, w, h) {
+  const rnd = mulberry32(719);
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#050a17');
+  sky.addColorStop(0.3, '#0c1730');
+  sky.addColorStop(0.55, '#16294b');
+  sky.addColorStop(0.78, '#22385f');
+  sky.addColorStop(1, '#2b4168');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // Stars, with a few brighter ones.
+  for (let i = 0; i < 260; i += 1) {
+    const x = rnd() * w;
+    const y = rnd() * h * 0.8;
+    const bright = rnd();
+    ctx.fillStyle = `rgba(228, 238, 255, ${0.22 + bright * 0.72})`;
+    ctx.beginPath();
+    ctx.arc(x, y, bright > 0.93 ? 2.1 : 0.7 + rnd() * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Moon with a soft halo.
+  const mx = w * 0.32;
+  const my = h * 0.4;
+  const halo = ctx.createRadialGradient(mx, my, 0, mx, my, w * 0.3);
+  halo.addColorStop(0, 'rgba(196, 216, 255, 0.55)');
+  halo.addColorStop(0.3, 'rgba(140, 172, 234, 0.18)');
+  halo.addColorStop(1, 'rgba(120, 150, 220, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#f3f6ff';
+  ctx.beginPath();
+  ctx.arc(mx, my, w * 0.052, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(190, 204, 230, 0.55)';
+  [
+    [-0.016, -0.012, 0.015],
+    [0.018, 0.012, 0.011],
+    [-0.004, 0.024, 0.009],
+    [0.024, -0.022, 0.008],
+  ].forEach(([dx, dy, r]) => {
+    ctx.beginPath();
+    ctx.arc(mx + dx * w, my + dy * w, r * w, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Thin clouds drifting across the moonlit sky.
+  for (let i = 0; i < 9; i += 1) {
+    const y = h * (0.36 + rnd() * 0.36);
+    const band = ctx.createLinearGradient(0, y - 16, 0, y + 20);
+    band.addColorStop(0, 'rgba(44, 64, 104, 0)');
+    band.addColorStop(0.5, `rgba(58, 80, 124, ${0.14 + rnd() * 0.14})`);
+    band.addColorStop(1, 'rgba(44, 64, 104, 0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, y - 20, w, 40);
+  }
 }
 
 function drawKeyboard(ctx, w, h) {
@@ -738,7 +847,9 @@ export function createTextures(renderer) {
     olive: make(512, 512, (ctx, w, h) => drawFabric(ctx, w, h, false)),
     curtain: make(512, 512, (ctx, w, h) => drawFabric(ctx, w, h, true)),
     rug: make(1024, 1024, drawRug),
-    sky: make(512, 512, drawSky),
+    skyDay: make(1024, 1024, drawSkyDay),
+    skyEvening: make(1024, 1024, drawSkyEvening),
+    skyNight: make(1024, 1024, drawSkyNight),
     keyboard: make(512, 128, drawKeyboard),
     artA: make(256, 320, drawArtA),
     artB: make(256, 320, drawArtB),

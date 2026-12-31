@@ -136,11 +136,12 @@ export function createSunShafts({ mobile = false } = {}) {
 
   return {
     group,
-    update({ time = 0, open = 1, dim = 0 }) {
+    update({ time = 0, open = 1, dim = 0, color, opacity = 0.115 }) {
       material.uniforms.uTime.value = time;
-      const opacity = 0.115 * open * (1 - dim * 0.85);
-      material.uniforms.uOpacity.value = opacity;
-      group.visible = opacity > 0.004;
+      if (color) material.uniforms.uColor.value.copy(color);
+      const amount = opacity * open * (1 - dim * 0.85);
+      material.uniforms.uOpacity.value = amount;
+      group.visible = amount > 0.004;
     },
     dispose() {
       material.dispose();
