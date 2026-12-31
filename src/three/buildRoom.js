@@ -282,42 +282,170 @@ export function buildRoom(scene, textures) {
     return finish(mesh, parent, options);
   }
 
-  // A puffed, welded pillow with pinched corners and a soft dome.
-  function addPillow(parent, w, h, d, material, x, y, z, options = {}) {
-    const geometry = new RoundedBoxGeometry(
-      w,
-      h,
-      d,
-      options.segments ?? (mobile ? 6 : 9),
-      Math.min(h * 0.5, Math.min(w, d) * 0.25),
-    );
-    const welded = mergeVertices(geometry, 1e-4);
-    geometry.dispose();
-    const position = welded.attributes.position;
-    const rnd = mulberry32(options.seed ?? 5);
-    const phase = rnd() * Math.PI * 2;
-    const halfW = w / 2;
-    const halfD = d / 2;
+  // Welds duplicate vertices by position only, then rebuilds smooth normals.
+  // BoxGeometry keeps split vertices on every face seam, so a plain merge would
+  // leave hard edges after rounding and folding.
+  function weldByPosition(geometry) {
+    const position = geometry.attributes.position;
+    const uv = geometry.attributes.uv;
+    const index = geometry.index;
+    const map = new Map();
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    const remap = new Int32Array(position.count);
+    let nextId = 0;
+    for (let i = 0; i < position.count; i += 1) {
+      const key = `${Math.round(position.getX(i) * 10000)},${Math.round(position.getY(i) * 10000)},${Math.round(position.getZ(i) * 10000)}`;
+      let id = map.get(key);
+      if (id === undefined) {
+        id = nextId;
+        nextId += 1;
+        map.set(key, id);
+        positions.push(position.getX(i), position.getY(i), position.getZ(i));
+        uvs.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
+      }
+      remap[i] = id;
+    }
+    if (index) {
+      for (let t = 0; t < index.count; t += 1) indices.push(remap[index.getX(t)]);
+    } else {
+      for (let i = 0; i < position.count; i += 1) indices.push(remap[i]);
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    out.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    out.setIndex(indices);
+    return out;
+  }
+
+  // A dense subdivided box with every edge and corner rounded to the same radius,
+  // welded into one smooth surface so it has no visible seams or facets.
+  function softGeometry(w, h, d, radius, segments, deform) {
+    const [nx, ny, nz] = segments;
+    const r = Math.max(0.004, Math.min(radius, Math.min(w, h, d) / 2));
+    const box = new THREE.BoxGeometry(w, h, d, nx, ny, nz);
+    const position = box.attributes.position;
+    const ringX = Math.max(w / 2 - r, 0);
+    const ringY = Math.max(h / 2 - r, 0);
+    const ringZ = Math.max(d / 2 - r, 0);
     for (let i = 0; i < position.count; i += 1) {
       const px = position.getX(i);
       const py = position.getY(i);
       const pz = position.getZ(i);
-      const nx = Math.max(-1, Math.min(1, px / halfW));
-      const nz = Math.max(-1, Math.min(1, pz / halfD));
-      const dome = (1 - nx * nx * 0.82) * (1 - nz * nz * 0.82);
-      const sign = py >= 0 ? 1 : -1;
-      const crease = Math.sin(px * 21 + phase) * 0.006 + Math.sin(pz * 15 + phase * 1.7) * 0.005;
-      position.setY(i, py + sign * dome * h * 0.26 + crease * (0.4 + 0.6 * dome) * sign);
-      position.setX(i, px * (1 - 0.05 * (1 - dome)));
-      position.setZ(i, pz * (1 - 0.05 * (1 - dome)));
+      const qx = Math.max(-ringX, Math.min(ringX, px));
+      const qy = Math.max(-ringY, Math.min(ringY, py));
+      const qz = Math.max(-ringZ, Math.min(ringZ, pz));
+      const dx = px - qx;
+      const dy = py - qy;
+      const dz = pz - qz;
+      const len = Math.hypot(dx, dy, dz);
+      if (len > 1e-7) {
+        const k = r / len;
+        position.setXYZ(i, qx + dx * k, qy + dy * k, qz + dz * k);
+      }
     }
-    position.needsUpdate = true;
+    const welded = weldByPosition(box);
+    box.dispose();
+    const pos = welded.attributes.position;
+    if (deform) {
+      for (let i = 0; i < pos.count; i += 1) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        const pz = pos.getZ(i);
+        const result = deform(px, py, pz, {
+          nx: px / (w / 2),
+          ny: py / (h / 2),
+          nz: pz / (d / 2),
+          w,
+          h,
+          d,
+        });
+        pos.setXYZ(i, result[0], result[1], result[2]);
+      }
+      pos.needsUpdate = true;
+    }
     welded.computeVertexNormals();
     welded.computeBoundingSphere();
-    const mesh = new THREE.Mesh(welded, material);
+    return welded;
+  }
+
+  function addSoftBody(parent, w, h, d, radius, material, x, y, z, options = {}) {
+    const geometry = softGeometry(w, h, d, radius, options.segments, options.deform);
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
     if (options.rotation) mesh.rotation.set(...options.rotation);
     return finish(mesh, parent, options);
+  }
+
+  // A puffed pillow: rounded edges, a soft dome, pinched corners and slight creases.
+  function addPillow(parent, w, h, d, material, x, y, z, options = {}) {
+    const rnd = mulberry32(options.seed ?? 5);
+    const phase = rnd() * Math.PI * 2;
+    const segments = options.segments ?? (mobile ? [40, 12, 26] : [76, 22, 46]);
+    const deform = (px, py, pz, c) => {
+      const nx = Math.max(-1, Math.min(1, c.nx));
+      const nz = Math.max(-1, Math.min(1, c.nz));
+      const corner = Math.pow(Math.abs(nx * nz), 2.2);
+      const dome = Math.max(0, 1 - nx * nx * 0.72) * Math.max(0, 1 - nz * nz * 0.72);
+      const sign = c.ny >= 0 ? 1 : -1;
+      const crease =
+        Math.sin(px * 17 + pz * 6 + phase) * 0.005 + Math.sin(pz * 13 - px * 4 + phase * 1.7) * 0.004;
+      const puff = h * 0.22 * dome + crease * (0.35 + 0.65 * dome);
+      return [
+        px * (1 - 0.035 * corner),
+        py + sign * puff * (1 - corner * 0.6) - sign * h * 0.1 * corner,
+        pz * (1 - 0.035 * corner),
+      ];
+    };
+    return addSoftBody(parent, w, h, d, h * 0.49, material, x, y, z, {
+      ...options,
+      segments,
+      deform,
+    });
+  }
+
+  // Cloth that lies on top and hangs down the sides in soft folds.
+  function makeDrapeDeform({
+    seed = 1,
+    foldAmp = 0.026,
+    foldFreq = 15,
+    billowAmp = 0.011,
+    sagAmp = 0.012,
+    rollAmp = 0,
+  } = {}) {
+    return (px, py, pz, c) => {
+      const hang = Math.min(1, Math.max(0, (c.h / 2 - py) / c.h));
+      const skirt = Math.pow(hang, 1.35);
+      const sideW = Math.pow(Math.abs(c.nx), 6);
+      const footW = Math.pow(Math.max(c.nz, 0), 6);
+      const headW = Math.pow(Math.max(-c.nz, 0), 6);
+      const topW = Math.pow(Math.max(c.ny, 0), 4);
+      const foldsZ =
+        Math.sin(pz * foldFreq + seed) * 0.6 +
+        Math.sin(pz * foldFreq * 1.75 + seed * 2.3) * 0.28 +
+        Math.sin(pz * foldFreq * 2.6 + 1.3) * 0.12;
+      const foldsX =
+        Math.sin(px * foldFreq * 0.92 + seed * 1.7) * 0.6 +
+        Math.sin(px * foldFreq * 1.62 + seed) * 0.28 +
+        Math.sin(px * foldFreq * 2.5) * 0.12;
+      const billow =
+        (Math.sin(px * 6.8 + seed) * Math.cos(pz * 5.2 + seed * 0.6) +
+          Math.sin(px * 3.1 - pz * 2.4 + seed) * 0.6) *
+        billowAmp;
+      const sag =
+        -sagAmp * (Math.pow(Math.abs(c.nx), 2.2) + Math.pow(Math.max(c.nz, 0), 2.2) * 0.55);
+      const hem = -0.008 * skirt;
+      const x = px + Math.sign(c.nx) * sideW * (foldsZ * foldAmp * skirt + hem);
+      const z =
+        pz +
+        footW * (foldsX * foldAmp * skirt + hem) +
+        rollAmp * footW * skirt * (0.6 + 0.4 * Math.cos(px * 7 + seed)) -
+        headW * 0.006 * skirt;
+      const y =
+        py + topW * (billow + sag) + rollAmp * footW * 0.6 * (0.5 + 0.5 * skirt) * (0.5 + 0.5 * Math.sin(px * 9 + seed));
+      return [x, y, z];
+    };
   }
 
   function addCylinder(parent, rTop, rBottom, h, segments, material, x, y, z, options = {}) {
@@ -620,88 +748,94 @@ export function buildRoom(scene, textures) {
   scene.add(bed);
   setAction(bed, 'bed');
 
-  const bedDetail = mobile ? 4 : 7;
-  for (const x of [-0.7, 0.7]) {
-    for (const z of [-1.06, 1.06]) {
-      addRounded(bed, 0.1, 0.085, 0.1, 0.028, materials.woodDark, x, 0.043, z, { segments: 4 });
+  // Bed frame: platform, tapered round legs and a foot rail.
+  for (const x of [-0.72, 0.72]) {
+    for (const z of [-1.1, 1.06]) {
+      addCylinder(bed, 0.048, 0.032, 0.14, mobile ? 18 : 28, materials.woodDark, x, 0.07, z);
     }
   }
-  addRounded(bed, 1.63, 0.3, 2.43, 0.06, materials.wood, 0, 0.19, 0, { segments: bedDetail });
-  addRounded(bed, 1.68, 0.82, 0.1, 0.05, materials.wood, 0, 0.45, -1.26, { segments: bedDetail });
-  // A rounded top rail on the headboard.
-  addCylinder(bed, 0.052, 0.052, 1.68, 28, materials.wood, 0, 0.862, -1.26, {
-    rotation: [0, 0, Math.PI / 2],
+  addRounded(bed, 1.63, 0.24, 2.34, 0.035, materials.wood, 0, 0.225, -0.03, {
+    segments: mobile ? 4 : 6,
+  });
+  addRounded(bed, 1.65, 0.21, 0.07, 0.028, materials.wood, 0, 0.25, 1.18, {
+    segments: mobile ? 4 : 6,
   });
 
-  // Soft mattress with a gently padded surface.
-  addSoftSlab(bed, 1.54, 0.26, 2.32, 0.11, materials.mattress, 0, 0.455, 0, {
-    segments: bedDetail,
-    amount: 0.011,
-    scale: 3.4,
-    seed: 3,
-    topOnly: 0.3,
+  // Headboard: one solid panel with smoothly rounded top corners and bevelled faces.
+  {
+    const hbW = 1.7;
+    const hbBottom = 0.012;
+    const hbTop = 0.9;
+    const rTop = 0.2;
+    const rBot = 0.035;
+    const x0 = -hbW / 2;
+    const x1 = hbW / 2;
+    const shape = new THREE.Shape();
+    shape.moveTo(x0, hbBottom + rBot);
+    shape.lineTo(x0, hbTop - rTop);
+    shape.absarc(x0 + rTop, hbTop - rTop, rTop, Math.PI, Math.PI / 2, true);
+    shape.lineTo(x1 - rTop, hbTop);
+    shape.absarc(x1 - rTop, hbTop - rTop, rTop, Math.PI / 2, 0, true);
+    shape.lineTo(x1, hbBottom + rBot);
+    shape.absarc(x1 - rBot, hbBottom + rBot, rBot, 0, -Math.PI / 2, true);
+    shape.lineTo(x0 + rBot, hbBottom);
+    shape.absarc(x0 + rBot, hbBottom + rBot, rBot, -Math.PI / 2, Math.PI, true);
+    const hbGeometry = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.06,
+      bevelEnabled: true,
+      bevelThickness: 0.022,
+      bevelSize: 0.022,
+      bevelSegments: mobile ? 3 : 6,
+      curveSegments: mobile ? 16 : 36,
+    });
+    hbGeometry.computeVertexNormals();
+    const headboard = new THREE.Mesh(hbGeometry, materials.wood);
+    headboard.position.set(0, 0, -1.31);
+    headboard.name = 'headboard';
+    finish(headboard, bed);
+  }
+
+  // Mattress in a fitted sheet: soft padded surface, rounded corners.
+  addSoftBody(bed, 1.54, 0.27, 2.32, 0.09, materials.mattress, 0, 0.455, 0, {
+    segments: mobile ? [32, 10, 36] : [60, 16, 72],
+    deform: (px, py, pz, c) => {
+      const topW = Math.pow(Math.max(c.ny, 0), 3);
+      const quilt =
+        (Math.sin(px * 13.5) * Math.sin(pz * 9.6) * 0.0035 + Math.sin(px * 5.2 + pz * 4.1) * 0.004) *
+        topW;
+      return [px, py + quilt, pz];
+    },
   });
 
-  // Floral duvet: a puffed top with folded drops at the foot and room-facing side.
-  addSoftSlab(bed, 1.64, 0.19, 1.32, 0.09, materials.duvet, 0, 0.632, 0.585, {
-    segments: bedDetail,
-    amount: 0.032,
-    scale: 4.6,
-    seed: 11,
-    topOnly: 0.2,
-  });
-  addSoftSlab(bed, 1.63, 0.37, 0.085, 0.04, materials.duvet, 0, 0.5, 1.238, {
-    segments: mobile ? 4 : 6,
-    amount: 0.022,
-    scale: 4.2,
-    seed: 12,
-    topOnly: 0.1,
-  });
-  addSoftSlab(bed, 0.082, 0.4, 1.3, 0.04, materials.duvet, 0.828, 0.48, 0.585, {
-    segments: mobile ? 4 : 6,
-    amount: 0.018,
-    scale: 4.4,
-    seed: 13,
-    topOnly: 0.1,
+  // Floral duvet: one continuous draped cloth over the foot half of the bed.
+  addSoftBody(bed, 1.68, 0.44, 1.56, 0.062, materials.duvet, 0, 0.535, 0.49, {
+    segments: mobile ? [40, 12, 32] : [84, 20, 72],
+    deform: makeDrapeDeform({ seed: 11, foldAmp: 0.03, foldFreq: 15.5, billowAmp: 0.014, sagAmp: 0.014 }),
   });
 
-  // Olive blanket layered over the head half, with a rolled fold edge.
-  addSoftSlab(bed, 1.66, 0.16, 1.16, 0.075, materials.olive, 0, 0.7, -0.405, {
-    segments: bedDetail,
-    amount: 0.028,
-    scale: 4.8,
-    seed: 21,
-    topOnly: 0.2,
+  // Olive blanket draped over the head half, with a thick folded cuff at its edge.
+  addSoftBody(bed, 1.74, 0.46, 1.14, 0.066, materials.olive, 0, 0.585, -0.42, {
+    segments: mobile ? [40, 12, 26] : [84, 20, 52],
+    deform: makeDrapeDeform({ seed: 21, foldAmp: 0.026, foldFreq: 16.5, billowAmp: 0.01, sagAmp: 0.01 }),
   });
-  addCylinder(bed, 0.062, 0.062, 1.62, mobile ? 18 : 32, materials.olive, 0, 0.69, 0.17, {
-    rotation: [0, 0, Math.PI / 2],
-  });
-  addSoftSlab(bed, 0.086, 0.44, 1.14, 0.04, materials.olive, 0.838, 0.49, -0.405, {
-    segments: mobile ? 4 : 6,
-    amount: 0.018,
-    scale: 4.4,
-    seed: 22,
-    topOnly: 0.1,
-  });
-  // A second fold hanging at the foot-facing edge of the blanket.
-  addSoftSlab(bed, 1.64, 0.28, 0.075, 0.036, materials.olive, 0, 0.57, 0.2, {
-    segments: mobile ? 4 : 6,
-    amount: 0.014,
-    scale: 4.6,
-    seed: 23,
-    topOnly: 0.1,
+  addSoftBody(bed, 1.72, 0.125, 0.3, 0.06, materials.olive, 0, 0.805, 0.0, {
+    segments: mobile ? [28, 6, 8] : [56, 10, 14],
+    deform: (px, py, pz, c) => {
+      const wave = Math.sin(px * 8.5 + 1.1) * 0.006 + Math.sin(px * 19 + pz * 5) * 0.003;
+      return [px, py + wave * Math.pow(Math.max(c.ny, 0), 2), pz];
+    },
   });
 
-  // Puffed pillow and a small linen cushion leaning on the headboard.
-  const pillow = addPillow(bed, 0.96, 0.17, 0.54, materials.pillow, 0.02, 0.83, -0.74, {
-    rotation: [-0.13, 0.03, 0.02],
+  // Puffed pillow and a small linen cushion propped on the headboard.
+  const pillow = addPillow(bed, 0.96, 0.21, 0.56, materials.pillow, 0.02, 0.935, -0.82, {
+    rotation: [0.32, 0.03, 0.02],
     seed: 5,
   });
   pillow.name = 'pillow';
-  addPillow(bed, 0.54, 0.11, 0.36, materials.mattress, -0.42, 0.875, -0.93, {
-    rotation: [-0.62, 0.16, 0.04],
+  addPillow(bed, 0.46, 0.14, 0.34, materials.mattress, -0.64, 0.975, -1.09, {
+    rotation: [0.98, 0.2, 0.04],
     seed: 9,
-    segments: mobile ? 5 : 7,
+    segments: mobile ? [24, 10, 16] : [44, 18, 30],
   });
 
   // A soft woven rug beside the bed.
