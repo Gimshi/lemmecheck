@@ -285,6 +285,65 @@ button {
   color: rgba(244, 239, 228, 0.72);
 }
 
+.light-switch {
+  position: absolute;
+  top: clamp(78px, 10vh, 98px);
+  right: clamp(18px, 2.4vw, 36px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 15px;
+  background: rgba(246, 240, 228, 0.82);
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgba(6, 9, 6, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.light-switch-label {
+  padding: 0 8px 0 10px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.light-switch-button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s var(--ease-out);
+}
+
+.light-switch-button:hover {
+  background: rgba(38, 49, 37, 0.075);
+}
+
+.light-switch-button:active {
+  transform: scale(0.96);
+}
+
+.light-switch-button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--cream);
+}
+
 .room-hint {
   position: absolute;
   top: clamp(78px, 10vh, 98px);
@@ -2235,6 +2294,15 @@ button {
 }
 
 @media (max-width: 470px) {
+  .light-switch-label {
+    display: none;
+  }
+
+  .light-switch-button {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
   .dock-button[data-room-action='receipts'],
   .dock-button[data-room-action='lamp'],
   .dock-button[data-room-action='curtains'] {
