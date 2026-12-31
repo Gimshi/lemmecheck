@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BedDouble, LampDesk, Monitor, Moon, Wind } from 'lucide-react';
+import { BedDouble, LampDesk, Monitor, Moon, Receipt, Wind } from 'lucide-react';
 import RoomStage from './components/RoomStage.jsx';
 import MonitorPanel from './components/MonitorPanel.jsx';
+import ReceiptPanel from './components/ReceiptPanel.jsx';
 import RestSetup from './components/RestSetup.jsx';
 import RestMode from './components/RestMode.jsx';
 import { createChime } from './lib/alarm.js';
@@ -10,6 +11,7 @@ import { useDayKey, useNow } from './hooks/useTime.js';
 import { useTasks } from './hooks/useTasks.js';
 import { useRoomPreferences } from './hooks/useRoomPreferences.js';
 import { useRestTimer } from './hooks/useRestTimer.js';
+import { useLedger } from './hooks/useLedger.js';
 
 const BASE_TITLE = 'lemmecheck — a room for your day';
 const HINT_KEY = 'lemmecheck.hint.v1';
@@ -45,6 +47,7 @@ export default function App() {
   const todayKey = useDayKey();
   const now = useNow(15000);
   const { todayTasks, history, addTask, toggleTask, removeTask, storageOk } = useTasks(todayKey);
+  const ledger = useLedger();
   const room = useRoomPreferences();
 
   const [overlay, setOverlay] = useState(null);
@@ -113,6 +116,9 @@ export default function App() {
       } else if (action === 'monitor') {
         setRestViewOpen(false);
         setOverlay((previous) => (previous === 'monitor' ? null : 'monitor'));
+      } else if (action === 'receipt') {
+        setRestViewOpen(false);
+        setOverlay((previous) => (previous === 'receipts' ? null : 'receipts'));
       } else if (action === 'bed') {
         if (restActive) {
           setOverlay(null);
@@ -129,6 +135,12 @@ export default function App() {
     dismissHint();
     setRestViewOpen(false);
     setOverlay((previous) => (previous === 'monitor' ? null : 'monitor'));
+  }, [dismissHint]);
+
+  const openReceipts = useCallback(() => {
+    dismissHint();
+    setRestViewOpen(false);
+    setOverlay((previous) => (previous === 'receipts' ? null : 'receipts'));
   }, [dismissHint]);
 
   const openRest = useCallback(() => {
@@ -174,7 +186,16 @@ export default function App() {
   const handleSceneReady = useCallback(() => setSceneState('ready'), []);
   const handleSceneError = useCallback(() => setSceneState('error'), []);
 
-  const focus = overlay === 'monitor' ? 'monitor' : overlay === 'rest-setup' ? 'bed' : restViewOpen ? 'rest' : 'room';
+  const focus =
+    overlay === 'monitor'
+      ? 'monitor'
+      : overlay === 'receipts'
+        ? 'receipts'
+        : overlay === 'rest-setup'
+          ? 'bed'
+          : restViewOpen
+            ? 'rest'
+            : 'room';
 
   const view = useMemo(
     () => ({
@@ -234,7 +255,9 @@ export default function App() {
         {hintVisible && sceneState === 'ready' && (
           <aside className="room-hint" aria-label="How to use the room">
             <p className="hint-title">The room is yours.</p>
-            <p className="hint-copy">Click the monitor to plan your day, or the bed to rest.</p>
+            <p className="hint-copy">
+              Click the monitor to plan your day, the bed to rest, or a receipt on the wall.
+            </p>
           </aside>
         )}
 
@@ -263,6 +286,16 @@ export default function App() {
           >
             {restActive ? <Moon size={18} /> : <BedDouble size={18} />}
             <span className="tabular">{restActive ? formatDuration(remaining) : 'Rest'}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`dock-button ${overlay === 'receipts' ? 'is-active' : ''}`}
+            onClick={openReceipts}
+            data-room-action="receipts"
+          >
+            <Receipt size={18} />
+            <span>Receipts</span>
           </button>
 
           <span className="dock-sep" aria-hidden="true" />
@@ -309,6 +342,17 @@ export default function App() {
           onRemove={removeTask}
           onClose={closeOverlay}
           storageOk={storageOk}
+        />
+      )}
+
+      {overlay === 'receipts' && (
+        <ReceiptPanel
+          todayKey={todayKey}
+          entries={ledger.entries}
+          onAdd={ledger.addEntry}
+          onRemove={ledger.removeEntry}
+          onClose={closeOverlay}
+          storageOk={ledger.storageOk}
         />
       )}
 

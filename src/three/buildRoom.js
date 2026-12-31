@@ -736,10 +736,13 @@ export function buildRoom(scene, textures) {
   // Monitor, keyboard, mouse
   // ---------------------------------------------------------------------------
 
+  const MONITOR_X = 2.36;
+  const MONITOR_Z = -0.62;
+  const MONITOR_YAW = -0.7;
   const monitorGroup = new THREE.Group();
   monitorGroup.name = 'monitor';
-  monitorGroup.position.set(2.23, 1.39, -0.55);
-  monitorGroup.rotation.y = -0.92;
+  monitorGroup.position.set(MONITOR_X, 1.39, MONITOR_Z);
+  monitorGroup.rotation.y = MONITOR_YAW;
   scene.add(monitorGroup);
   setAction(monitorGroup, 'monitor');
 
@@ -767,14 +770,18 @@ export function buildRoom(scene, textures) {
   monitorLight.position.set(0, -0.02, 0.62);
   monitorGroup.add(monitorLight);
 
-  const monitorFront = new THREE.Vector2(-0.7956, 0.6058);
-  const monitorRight = new THREE.Vector2(0.6058, 0.7956);
-  const monitorWorld = new THREE.Vector2(2.23, -0.55);
+  const monitorFront = new THREE.Vector2(Math.sin(MONITOR_YAW), Math.cos(MONITOR_YAW));
+  const monitorRight = new THREE.Vector2(Math.cos(MONITOR_YAW), -Math.sin(MONITOR_YAW));
+  const monitorWorld = new THREE.Vector2(MONITOR_X, MONITOR_Z);
 
-  // Keyboard
+  // Keyboard, resting on the desk right in front of the monitor.
   const keyboard = new THREE.Group();
-  keyboard.position.set(1.62, deskTop + 0.014, -0.12);
-  keyboard.rotation.y = -0.92;
+  keyboard.position.set(
+    monitorWorld.x + monitorFront.x * 0.42,
+    deskTop + 0.014,
+    monitorWorld.y + monitorFront.y * 0.42,
+  );
+  keyboard.rotation.y = MONITOR_YAW;
   scene.add(keyboard);
   addRounded(keyboard, 0.62, 0.024, 0.2, 0.012, materials.cream, 0, 0, 0, { cast: true });
   const keysMaterial = makeMat({ map: textures.keyboard, roughness: 0.82 });
@@ -783,11 +790,11 @@ export function buildRoom(scene, textures) {
   keys.position.set(0, 0.0128, 0);
   finish(keys, keyboard, { cast: false, receive: true });
 
-  // Mouse
-  const mouseX = monitorWorld.x + monitorFront.x * 0.74 + monitorRight.x * 0.42;
-  const mouseZ = monitorWorld.y + monitorFront.y * 0.74 + monitorRight.y * 0.42;
+  // Mouse, beside the keyboard on the desk.
+  const mouseX = monitorWorld.x + monitorFront.x * 0.5 + monitorRight.x * 0.47;
+  const mouseZ = monitorWorld.y + monitorFront.y * 0.5 + monitorRight.y * 0.47;
   addRounded(scene, 0.07, 0.03, 0.11, 0.03, materials.cream, mouseX, deskTop + 0.017, mouseZ, {
-    rotation: [0, -0.92, 0],
+    rotation: [0, MONITOR_YAW, 0],
   });
 
   // ---------------------------------------------------------------------------
@@ -812,12 +819,12 @@ export function buildRoom(scene, textures) {
   }
 
   addSpeaker(
-    monitorWorld.x + monitorRight.x * -0.66 + monitorFront.x * -0.1,
-    monitorWorld.y + monitorRight.y * -0.66 + monitorFront.y * -0.1,
+    monitorWorld.x + monitorRight.x * -0.6 + monitorFront.x * -0.1,
+    monitorWorld.y + monitorRight.y * -0.6 + monitorFront.y * -0.1,
   );
   addSpeaker(
-    monitorWorld.x + monitorRight.x * 0.66 + monitorFront.x * -0.1,
-    monitorWorld.y + monitorRight.y * 0.66 + monitorFront.y * -0.1,
+    monitorWorld.x + monitorRight.x * 0.6 + monitorFront.x * -0.1,
+    monitorWorld.y + monitorRight.y * 0.6 + monitorFront.y * -0.1,
   );
 
   // ---------------------------------------------------------------------------
@@ -946,6 +953,67 @@ export function buildRoom(scene, textures) {
   addFlatBook(scene, 2.6, deskTop + 0.139, 2.22, 0.27, 0.038, 0.21, bookMats[3], -0.08);
 
   // ---------------------------------------------------------------------------
+  // Receipts pinned to the walls
+  // ---------------------------------------------------------------------------
+
+  const receiptMaterials = {
+    receiptA: makeMat({ map: textures.receiptA, roughness: 0.93, transparent: true, alphaTest: 0.35 }),
+    receiptB: makeMat({ map: textures.receiptB, roughness: 0.93, transparent: true, alphaTest: 0.35 }),
+    receiptC: makeMat({ map: textures.receiptC, roughness: 0.93, transparent: true, alphaTest: 0.35 }),
+    receiptNote: makeMat({ map: textures.receiptNote, roughness: 0.93, transparent: true, alphaTest: 0.35 }),
+  };
+  const tapeMat = makeMat({ color: 0xe7dcc3, roughness: 0.84 });
+  const receipts = [];
+
+  function addWallReceipt({ wall, u, y, w, h, tilt, texture, seed = 0 }) {
+    const anchor = new THREE.Group();
+    if (wall === 'left') {
+      anchor.position.set(-3.194, y, u);
+      anchor.rotation.y = Math.PI / 2;
+    } else {
+      anchor.position.set(u, y, -2.794);
+    }
+    scene.add(anchor);
+
+    const paperGroup = new THREE.Group();
+    paperGroup.rotation.z = tilt;
+    anchor.add(paperGroup);
+
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, h), receiptMaterials[texture]);
+    finish(sheet, paperGroup, { cast: false, receive: true, pick: false });
+
+    const tapeW = Math.min(0.078, w * 0.32);
+    addBox(paperGroup, tapeW, 0.026, 0.003, tapeMat, -w * 0.26, h * 0.5 - 0.004, 0.004, {
+      rotation: [0, 0, 0.48],
+      cast: false,
+      receive: false,
+      pick: false,
+    });
+    addBox(paperGroup, tapeW, 0.026, 0.003, tapeMat, w * 0.26, h * 0.5 - 0.004, 0.004, {
+      rotation: [0, 0, -0.48],
+      cast: false,
+      receive: false,
+      pick: false,
+    });
+
+    addHit(paperGroup, 'receipt', w + 0.06, h + 0.06, 0.03, 0, 0, 0.012);
+    setAction(paperGroup, 'receipt');
+    receipts.push({ paperGroup, tilt, phase: seed * 1.7 });
+  }
+
+  // Back wall, above the desk return.
+  addWallReceipt({ wall: 'back', u: 0.1, y: 2.2, w: 0.24, h: 0.525, tilt: -0.045, texture: 'receiptA', seed: 1 });
+  addWallReceipt({ wall: 'back', u: 0.46, y: 2.335, w: 0.28, h: 0.36, tilt: 0.05, texture: 'receiptNote', seed: 2 });
+  addWallReceipt({ wall: 'back', u: 0.8, y: 2.16, w: 0.24, h: 0.44, tilt: -0.03, texture: 'receiptC', seed: 3 });
+  addWallReceipt({ wall: 'back', u: 0.42, y: 1.92, w: 0.25, h: 0.39, tilt: 0.035, texture: 'receiptB', seed: 4 });
+  addWallReceipt({ wall: 'back', u: 1.2, y: 2.3, w: 0.21, h: 0.46, tilt: 0.06, texture: 'receiptA', seed: 5 });
+  // Back wall, near the window corner.
+  addWallReceipt({ wall: 'back', u: 2.12, y: 2.38, w: 0.27, h: 0.35, tilt: -0.055, texture: 'receiptNote', seed: 6 });
+  // Left wall, above the foot of the bed.
+  addWallReceipt({ wall: 'left', u: 1.42, y: 1.97, w: 0.24, h: 0.375, tilt: 0.04, texture: 'receiptB', seed: 7 });
+  addWallReceipt({ wall: 'left', u: 1.68, y: 2.24, w: 0.24, h: 0.31, tilt: -0.05, texture: 'receiptNote', seed: 8 });
+
+  // ---------------------------------------------------------------------------
   // Dust motes in the window light
   // ---------------------------------------------------------------------------
 
@@ -1070,6 +1138,12 @@ export function buildRoom(scene, textures) {
       foliage.position.set(0, 0, 0);
       foliage.rotation.set(0, 0, 0);
     }
+
+    receipts.forEach(({ paperGroup, tilt, phase }) => {
+      paperGroup.rotation.z = motion
+        ? tilt + Math.sin(time * 0.62 + phase) * 0.009 * (0.35 + 0.65 * open)
+        : tilt;
+    });
 
     dustMaterial.opacity = 0.46 * (1 - dim * 0.5) * (0.25 + 0.75 * open);
     dust.visible = dustMaterial.opacity > 0.02;

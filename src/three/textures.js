@@ -462,6 +462,154 @@ function drawArtC(ctx, w, h) {
   ctx.fill();
 }
 
+function drawReceiptPaper(ctx, w, h, spec) {
+  const rnd = mulberry32(spec.seed);
+  const torn = spec.torn !== false;
+  const paperBottom = torn ? h - 32 : h;
+  const note = Boolean(spec.note);
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w, 0);
+  ctx.lineTo(w, paperBottom);
+  if (torn) {
+    const teeth = 12;
+    const step = w / teeth;
+    for (let i = teeth; i > 0; i -= 1) {
+      ctx.lineTo((i - 0.5) * step, paperBottom + 18);
+      ctx.lineTo((i - 1) * step, paperBottom);
+    }
+  } else {
+    ctx.lineTo(0, paperBottom);
+  }
+  ctx.closePath();
+  ctx.save();
+  ctx.fillStyle = note ? '#f0e5cd' : '#f6efdf';
+  ctx.fill();
+  ctx.clip();
+
+  for (let i = 0; i < 420; i += 1) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(118, 92, 58, 0.05)' : 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(rnd() * w, rnd() * (paperBottom + 18), 1.5 + rnd() * 2.5, 1.5 + rnd() * 2.5);
+  }
+  const shade = ctx.createLinearGradient(0, 0, w, 0);
+  shade.addColorStop(0, 'rgba(92, 68, 40, 0.13)');
+  shade.addColorStop(0.14, 'rgba(92, 68, 40, 0)');
+  shade.addColorStop(0.86, 'rgba(92, 68, 40, 0)');
+  shade.addColorStop(1, 'rgba(92, 68, 40, 0.16)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, w, paperBottom + 18);
+  ctx.restore();
+
+  ctx.textBaseline = 'alphabetic';
+  const ink = '#3b3227';
+  const soft = 'rgba(59, 50, 39, 0.62)';
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = ink;
+  if (note) {
+    ctx.font = 'italic 600 30px "Fraunces Variable", Georgia, serif';
+    ctx.fillText(spec.title, w / 2, 50);
+  } else {
+    ctx.font = '700 22px "DM Sans Variable", "DM Sans", sans-serif';
+    ctx.save();
+    try {
+      ctx.letterSpacing = '4px';
+    } catch {
+      // Older canvas engines do not support tracking.
+    }
+    ctx.fillText(spec.title, w / 2, 46);
+    ctx.restore();
+    ctx.fillStyle = soft;
+    ctx.font = '600 13px "DM Sans Variable", "DM Sans", sans-serif';
+    ctx.fillText(spec.sub, w / 2, 68);
+  }
+
+  const dashed = (y) => {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(59, 50, 39, 0.32)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.moveTo(20, y);
+    ctx.lineTo(w - 20, y);
+    ctx.stroke();
+    ctx.restore();
+  };
+  dashed(note ? 76 : 88);
+
+  let y = note ? 116 : 122;
+  const rowHeight = spec.rowHeight ?? 31;
+  ctx.font = '500 17px "DM Sans Variable", "DM Sans", sans-serif';
+  spec.items.forEach(([name, value]) => {
+    if (note) {
+      ctx.strokeStyle = 'rgba(59, 50, 39, 0.5)';
+      ctx.lineWidth = 2;
+      roundRect(ctx, 20, y - 15, 15, 15, 4);
+      ctx.stroke();
+      if (rnd() > 0.45) {
+        ctx.beginPath();
+        ctx.moveTo(23, y - 8);
+        ctx.lineTo(26.5, y - 4);
+        ctx.lineTo(33, y - 12);
+        ctx.stroke();
+      }
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = ink;
+    ctx.fillText(name, note ? 46 : 20, y);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = soft;
+    ctx.fillText(value, w - 20, y);
+    y += rowHeight;
+  });
+
+  if (!note) {
+    y += 6;
+    dashed(y);
+    y += 32;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = ink;
+    ctx.font = '700 19px "DM Sans Variable", "DM Sans", sans-serif';
+    ctx.fillText('TOTAL', 20, y);
+    ctx.textAlign = 'right';
+    ctx.font = '700 22px "DM Sans Variable", "DM Sans", sans-serif';
+    ctx.fillText(spec.total, w - 20, y);
+    y += 28;
+  } else {
+    y += 2;
+    dashed(y);
+    y += 26;
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = soft;
+  ctx.font = '600 12px "DM Sans Variable", "DM Sans", sans-serif';
+  ctx.save();
+  try {
+    ctx.letterSpacing = '3px';
+  } catch {
+    // Older canvas engines do not support tracking.
+  }
+  ctx.fillText(spec.footer ?? 'THANK YOU', w / 2, y);
+  ctx.restore();
+
+  if (spec.barcode !== false) {
+    const barBottom = paperBottom - 16;
+    const barTop = Math.max(y + 16, barBottom - 52);
+    const region = 132;
+    let bx = (w - region) / 2;
+    ctx.fillStyle = ink;
+    for (let i = 0; i < 34; i += 1) {
+      const bw = 1.4 + rnd() * 3.6;
+      if (i % 2 === 0) ctx.fillRect(bx, barTop, bw, barBottom - barTop);
+      bx += bw + 1.1;
+      if (bx > (w + region) / 2) break;
+    }
+  }
+}
+
 export function createTextures(renderer) {
   const all = [];
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -506,6 +654,63 @@ export function createTextures(renderer) {
     artA: make(256, 320, drawArtA),
     artB: make(256, 320, drawArtB),
     artC: make(256, 320, drawArtC),
+    receiptA: make(256, 560, (ctx, w, h) =>
+      drawReceiptPaper(ctx, w, h, {
+        seed: 151,
+        title: 'MARKET',
+        sub: 'TODAY · 09:40',
+        items: [
+          ['Bread', '3.20'],
+          ['Coffee', '4.50'],
+          ['Flowers', '8.00'],
+          ['Olive oil', '6.80'],
+          ['Soap', '2.30'],
+        ],
+        total: '24.80',
+      }),
+    ),
+    receiptB: make(256, 400, (ctx, w, h) =>
+      drawReceiptPaper(ctx, w, h, {
+        seed: 163,
+        title: 'CAFE',
+        sub: 'TODAY · 08:15',
+        items: [
+          ['Tea', '2.80'],
+          ['Toast', '4.20'],
+        ],
+        total: '7.00',
+        footer: 'COME AGAIN',
+      }),
+    ),
+    receiptC: make(256, 470, (ctx, w, h) =>
+      drawReceiptPaper(ctx, w, h, {
+        seed: 179,
+        title: 'SUPPLY',
+        sub: 'TODAY · 11:05',
+        items: [
+          ['Paint', '12.40'],
+          ['Tape', '2.10'],
+          ['Lamp', '19.00'],
+        ],
+        total: '33.50',
+      }),
+    ),
+    receiptNote: make(256, 330, (ctx, w, h) =>
+      drawReceiptPaper(ctx, w, h, {
+        seed: 191,
+        title: 'little notes',
+        note: true,
+        torn: false,
+        rowHeight: 34,
+        items: [
+          ['Rent paid', '+240.00'],
+          ['Groceries', '−32.10'],
+          ['Bus pass', '−18.00'],
+        ],
+        footer: 'SAVED FOR LATER',
+        barcode: false,
+      }),
+    ),
   };
 
   const uses = {

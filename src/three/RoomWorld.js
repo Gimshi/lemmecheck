@@ -174,9 +174,16 @@ export class RoomWorld {
 
     if (kind === 'monitor') {
       if (compact) {
-        return { pos: [0.35, 2.1, 6.4], target: [2.0, 1.4, -0.9], fov: 42 };
+        return { pos: [0.35, 2.1, 6.4], target: [2.1, 1.36, -0.85], fov: 42 };
       }
-      return { pos: [0.65, 1.62, 2.85], target: [2.1, 1.34, -0.62], fov: 31 };
+      return { pos: [0.65, 1.62, 2.85], target: [2.12, 1.3, -0.5], fov: 31 };
+    }
+
+    if (kind === 'receipts') {
+      if (compact) {
+        return { pos: [1.1, 2.0, 2.3], target: [0.35, 2.06, -2.8], fov: 44 };
+      }
+      return { pos: [1.32, 1.95, 0.5], target: [0.46, 2.06, -2.8], fov: 35 };
     }
 
     if (kind === 'bed') {

@@ -18,6 +18,9 @@ function tooltipCopy(action, { lampOn, curtainsOpen, restActive }) {
       hint: curtainsOpen ? 'Draw the curtains' : 'Let the light back in',
     };
   }
+  if (action === 'receipt') {
+    return { title: 'Wall receipt', hint: "See today's money in and out" };
+  }
   return null;
 }
 

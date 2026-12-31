@@ -41,6 +41,13 @@ export function formatClock(date = new Date()) {
   }).format(date);
 }
 
+export function startOfWeekKey(key) {
+  const date = dateFromKey(key);
+  const offset = (date.getDay() + 6) % 7;
+  date.setDate(date.getDate() - offset);
+  return dateKey(date);
+}
+
 export function formatDuration(totalSeconds) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
   const minutes = Math.floor(seconds / 60);

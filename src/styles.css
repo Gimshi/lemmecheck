@@ -928,6 +928,431 @@ button {
   line-height: 1.4;
 }
 
+/* Receipts ledger */
+
+.is-money-in {
+  color: #3f6b45;
+}
+
+.is-money-out {
+  color: #a2543a;
+}
+
+.ledger-summary {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ledger-stat {
+  min-width: 0;
+  padding: 10px 11px 9px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 252, 246, 0.62);
+}
+
+.ledger-stat-label {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.ledger-stat-value {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 550;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ledger-form {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 13px;
+}
+
+.ledger-type {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(38, 49, 37, 0.07);
+}
+
+.ledger-type-button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.ledger-type-button:hover {
+  color: var(--ink);
+}
+
+.ledger-type-button.is-active {
+  background: var(--paper-bright);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(38, 49, 37, 0.14);
+}
+
+.ledger-type-button.is-money-in.is-active {
+  color: #3f6b45;
+}
+
+.ledger-type-button.is-money-out.is-active {
+  color: #a2543a;
+}
+
+.ledger-fields {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ledger-amount-field {
+  display: flex;
+  flex: 0 0 102px;
+  align-items: center;
+  gap: 3px;
+  height: 48px;
+  padding: 0 11px;
+  border: 1px solid rgba(38, 49, 37, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 252, 246, 0.72);
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.ledger-amount-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-amount-field input:focus {
+  outline: none;
+}
+
+.ledger-amount-field input::placeholder {
+  color: rgba(70, 80, 64, 0.42);
+}
+
+.ledger-note-input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(38, 49, 37, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 252, 246, 0.72);
+  color: var(--ink);
+  font-size: 14px;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.ledger-note-input::placeholder {
+  color: rgba(70, 80, 64, 0.58);
+}
+
+.ledger-amount-field:hover,
+.ledger-note-input:hover {
+  border-color: rgba(38, 49, 37, 0.26);
+}
+
+.ledger-amount-field:focus-within,
+.ledger-note-input:focus {
+  border-color: var(--moss);
+  background: var(--paper-bright);
+  box-shadow: 0 0 0 3px rgba(69, 85, 58, 0.14);
+}
+
+.ledger-note-input:focus {
+  outline: none;
+}
+
+.ledger-add {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+.ledger-date-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ledger-date-field input {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(38, 49, 37, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 252, 246, 0.72);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.ledger-date-field input:focus {
+  outline: none;
+  border-color: var(--moss);
+  box-shadow: 0 0 0 3px rgba(69, 85, 58, 0.14);
+}
+
+.ledger-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 11px -2px 0 0;
+  padding: 0 4px 4px 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: rgba(38, 49, 37, 0.22) transparent;
+  scrollbar-width: thin;
+}
+
+.ledger-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ledger-entry:last-child {
+  border-bottom: 0;
+}
+
+.ledger-sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(63, 107, 69, 0.12);
+  color: #3f6b45;
+}
+
+.ledger-entry.is-money-out .ledger-sign {
+  background: rgba(162, 84, 58, 0.13);
+  color: #a2543a;
+}
+
+.ledger-entry-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ledger-entry-note {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ledger-entry-date {
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+
+.ledger-entry-amount {
+  flex: none;
+  color: #3f6b45;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ledger-entry.is-money-out .ledger-entry-amount {
+  color: #a2543a;
+}
+
+.ledger-delete {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  opacity: 0.4;
+  cursor: pointer;
+  transition:
+    opacity 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.ledger-entry:hover .ledger-delete,
+.ledger-delete:focus-visible {
+  opacity: 0.9;
+}
+
+.ledger-delete:hover {
+  background: rgba(185, 108, 78, 0.12);
+  color: #964f37;
+}
+
+.ledger-empty {
+  padding-top: 24px;
+}
+
+.period-switch {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(38, 49, 37, 0.07);
+}
+
+.period-button {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.period-button:hover {
+  color: var(--ink);
+}
+
+.period-button.is-active {
+  background: var(--paper-bright);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(38, 49, 37, 0.14);
+}
+
+.ledger-groups {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 12px -2px 0 0;
+  padding: 0 4px 8px 0;
+  overflow-y: auto;
+  scrollbar-color: rgba(38, 49, 37, 0.22) transparent;
+  scrollbar-width: thin;
+}
+
+.ledger-group + .ledger-group {
+  margin-top: 18px;
+}
+
+.ledger-group-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ledger-group-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ledger-group-title h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.ledger-group-title span {
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ledger-group-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ledger-group-net {
+  color: var(--ink-2);
+}
+
+.ledger-group ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* Rest setup */
 
 .sheet-lead {
@@ -1621,6 +2046,27 @@ button {
     width: 48px;
   }
 
+  .ledger-stat {
+    padding: 8px 9px 7px;
+  }
+
+  .ledger-stat-value {
+    font-size: 17px;
+  }
+
+  .ledger-form {
+    gap: 8px;
+    margin-top: 11px;
+  }
+
+  .ledger-amount-field {
+    flex-basis: 92px;
+  }
+
+  .ledger-empty {
+    padding-top: 18px;
+  }
+
   .task {
     padding: 12px 0;
   }
@@ -1723,13 +2169,8 @@ button {
   }
 }
 
-@media (max-width: 380px) {
-  .dock-button {
-    gap: 5px;
-    padding: 0 8px;
-    font-size: 12.5px;
-  }
-
+@media (max-width: 470px) {
+  .dock-button[data-room-action='receipts'],
   .dock-button[data-room-action='lamp'],
   .dock-button[data-room-action='curtains'] {
     justify-content: center;
@@ -1737,9 +2178,18 @@ button {
     padding: 0;
   }
 
+  .dock-button[data-room-action='receipts'] span,
   .dock-button[data-room-action='lamp'] span,
   .dock-button[data-room-action='curtains'] span {
     display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .dock-button {
+    gap: 5px;
+    padding: 0 8px;
+    font-size: 12.5px;
   }
 
   .dock-sep {
